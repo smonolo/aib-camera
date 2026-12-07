@@ -25,9 +25,6 @@ function capture(
     address: null,
     customText: [],
     stampConfigSnapshot: DEFAULT_STAMP_SETTINGS,
-    kind: 'photo',
-    durationMs: null,
-    posterUri: null,
     ...extras,
   }
 }
@@ -69,27 +66,23 @@ describe('compareCapturesChronological', () => {
 })
 
 describe('sortCapturesChronological', () => {
-  it('puts a video before later map saves', () => {
-    const video = capture('video', '2024-07-15T10:00:00.000Z', {
-      kind: 'video',
-    })
+  it('orders captures chronologically across timestamps', () => {
+    const first = capture('photo-1', '2024-07-15T10:00:00.000Z')
     const map1 = capture('map-1', '2024-07-15T10:05:00.000Z')
     const map2 = capture('map-2', '2024-07-15T10:06:00.000Z')
     expect(
-      sortCapturesChronological([map2, video, map1]).map(c => c.id)
-    ).toEqual(['video', 'map-1', 'map-2'])
+      sortCapturesChronological([map2, first, map1]).map(c => c.id)
+    ).toEqual(['photo-1', 'map-1', 'map-2'])
   })
 })
 
 describe('sortCapturesNewestFirst', () => {
-  it('puts later map saves before an earlier video', () => {
-    const video = capture('video', '2024-07-15T10:00:00.000Z', {
-      kind: 'video',
-    })
+  it('puts later captures before earlier ones', () => {
+    const first = capture('photo-1', '2024-07-15T10:00:00.000Z')
     const map1 = capture('map-1', '2024-07-15T10:05:00.000Z')
     const map2 = capture('map-2', '2024-07-15T10:06:00.000Z')
-    expect(sortCapturesNewestFirst([video, map1, map2]).map(c => c.id)).toEqual(
-      ['map-2', 'map-1', 'video']
+    expect(sortCapturesNewestFirst([first, map1, map2]).map(c => c.id)).toEqual(
+      ['map-2', 'map-1', 'photo-1']
     )
   })
 })
@@ -97,12 +90,10 @@ describe('sortCapturesNewestFirst', () => {
 describe('buildGallerySections', () => {
   it('keeps newest day first and newest→oldest within a day', () => {
     const olderDay = capture('old', '2024-07-14T18:00:00.000Z')
-    const video = capture('video', '2024-07-15T10:00:00.000Z', {
-      kind: 'video',
-    })
+    const first = capture('photo-1', '2024-07-15T10:00:00.000Z')
     const map = capture('map', '2024-07-15T11:00:00.000Z')
 
-    const sections = buildGallerySections([map, olderDay, video], copy, 'en', 3)
+    const sections = buildGallerySections([map, olderDay, first], copy, 'en', 3)
 
     expect(sections.map(section => section.dayKey)).toEqual([
       '2024-07-15',
@@ -110,7 +101,7 @@ describe('buildGallerySections', () => {
     ])
     expect(sections[0]!.data[0]!.items.map(item => item.id)).toEqual([
       'map',
-      'video',
+      'photo-1',
     ])
     expect(sections[1]!.data[0]!.items.map(item => item.id)).toEqual(['old'])
   })

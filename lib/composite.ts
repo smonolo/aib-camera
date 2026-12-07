@@ -215,85 +215,71 @@ async function paintStampOnCanvas(
   }
 }
 
+function disposeSkia(resource: unknown): void {
+  if (
+    resource != null &&
+    typeof resource === 'object' &&
+    'dispose' in resource &&
+    typeof (resource as { dispose?: unknown }).dispose === 'function'
+  ) {
+    try {
+      ;(resource as { dispose: () => void }).dispose()
+    } catch {}
+  }
+}
+
 export async function compositeStampOntoPhoto(
   photoUri: string,
   content: StampBurnInContent,
   settings: StampSettings,
   options?: CompositeStampOptions
 ): Promise<string> {
-  const data = await Skia.Data.fromURI(photoUri)
-  const image = Skia.Image.MakeImageFromEncoded(data)
-  if (!image) {
-    throw new Error(t().composite.loadFailed)
+  let data: Awaited<ReturnType<typeof Skia.Data.fromURI>> | null = null
+  let image: ReturnType<typeof Skia.Image.MakeImageFromEncoded> | null = null
+  let surface: ReturnType<typeof Skia.Surface.MakeOffscreen> | null = null
+  let snapshot: ReturnType<
+    NonNullable<
+      ReturnType<typeof Skia.Surface.MakeOffscreen>
+    >['makeImageSnapshot']
+  > | null = null
+
+  try {
+    data = await Skia.Data.fromURI(photoUri)
+    image = Skia.Image.MakeImageFromEncoded(data)
+    if (!image) {
+      throw new Error(t().composite.loadFailed)
+    }
+
+    const width = image.width()
+    const height = image.height()
+    surface = Skia.Surface.MakeOffscreen(width, height)
+    if (!surface) {
+      throw new Error(t().composite.surfaceFailed)
+    }
+
+    const canvas = surface.getCanvas()
+    canvas.drawImage(image, 0, 0)
+    await paintStampOnCanvas(canvas, width, height, content, settings, options)
+
+    snapshot = surface.makeImageSnapshot()
+    const encoded = snapshot.encodeToBytes(ImageFormat.JPEG, 92)
+    if (!encoded?.length) {
+      throw new Error(t().composite.surfaceFailed)
+    }
+
+    const filename = `aib-${Date.now()}.jpg`
+    const outFile = new File(capturesDirectory(), filename)
+    outFile.create({ overwrite: true })
+    await outFile.write(encoded)
+    if (!outFile.exists) {
+      throw new Error(t().composite.surfaceFailed)
+    }
+
+    return outFile.uri
+  } finally {
+    disposeSkia(snapshot)
+    disposeSkia(surface)
+    disposeSkia(image)
+    disposeSkia(data)
   }
-
-  const width = image.width()
-  const height = image.height()
-  const surface = Skia.Surface.MakeOffscreen(width, height)
-  if (!surface) {
-    throw new Error(t().composite.surfaceFailed)
-  }
-
-  const canvas = surface.getCanvas()
-  canvas.drawImage(image, 0, 0)
-  await paintStampOnCanvas(canvas, width, height, content, settings, options)
-
-  const snapshot = surface.makeImageSnapshot()
-  const encoded = snapshot.encodeToBytes(ImageFormat.JPEG, 92)
-  if (!encoded?.length) {
-    throw new Error(t().composite.surfaceFailed)
-  }
-
-  const filename = `aib-${Date.now()}.jpg`
-  const outFile = new File(capturesDirectory(), filename)
-  outFile.create({ overwrite: true })
-  await outFile.write(encoded)
-  if (!outFile.exists) {
-    throw new Error(t().composite.surfaceFailed)
-  }
-
-  return outFile.uri
-}
-
-export async function renderStampOverlayPng(
-  width: number,
-  height: number,
-  content: StampBurnInContent,
-  settings: StampSettings,
-  options?: CompositeStampOptions
-): Promise<string> {
-  const surface = Skia.Surface.MakeOffscreen(
-    Math.max(1, Math.round(width)),
-    Math.max(1, Math.round(height))
-  )
-  if (!surface) {
-    throw new Error(t().composite.surfaceFailed)
-  }
-
-  const canvas = surface.getCanvas()
-  canvas.clear(Skia.Color('#00000000'))
-  await paintStampOnCanvas(
-    canvas,
-    Math.max(1, Math.round(width)),
-    Math.max(1, Math.round(height)),
-    content,
-    settings,
-    options
-  )
-
-  const snapshot = surface.makeImageSnapshot()
-  const encoded = snapshot.encodeToBytes(ImageFormat.PNG)
-  if (!encoded?.length) {
-    throw new Error(t().composite.surfaceFailed)
-  }
-
-  const filename = `aib-stamp-${Date.now()}.png`
-  const outFile = new File(capturesDirectory(), filename)
-  outFile.create({ overwrite: true })
-  await outFile.write(encoded)
-  if (!outFile.exists) {
-    throw new Error(t().composite.surfaceFailed)
-  }
-
-  return outFile.uri
 }

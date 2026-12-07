@@ -4,7 +4,6 @@ import * as Sharing from 'expo-sharing'
 import { Share } from 'react-native'
 
 import {
-  capturePreviewUri,
   deleteCaptures,
   deleteLocalPhotoFiles,
   deleteMediaLibraryAssets,
@@ -62,7 +61,6 @@ function capture(overrides: Partial<CaptureRecord> = {}): CaptureRecord {
   return {
     id: '11111111-2222-4333-8444-555555555555',
     uri: 'file:///captures/aib-1.jpg',
-    kind: 'photo',
     mediaLibraryAssetId: null,
     takenAt: '2024-07-15T14:30:45.000Z',
     lat: 45.46,
@@ -73,38 +71,9 @@ function capture(overrides: Partial<CaptureRecord> = {}): CaptureRecord {
     address: 'Milano',
     customText: ['AIB Camera'],
     stampConfigSnapshot: DEFAULT_STAMP_SETTINGS,
-    durationMs: null,
-    posterUri: null,
     ...overrides,
   }
 }
-
-describe('capturePreviewUri', () => {
-  it('returns poster for video and null when poster is missing', () => {
-    expect(
-      capturePreviewUri(
-        capture({
-          kind: 'video',
-          uri: 'file:///captures/a.mp4',
-          posterUri: 'file:///captures/poster.jpg',
-        })
-      )
-    ).toBe('file:///captures/poster.jpg')
-    expect(
-      capturePreviewUri(
-        capture({
-          kind: 'video',
-          uri: 'file:///captures/a.mp4',
-          posterUri: null,
-        })
-      )
-    ).toBeNull()
-  })
-
-  it('returns the photo uri for photos', () => {
-    expect(capturePreviewUri(capture())).toBe('file:///captures/aib-1.jpg')
-  })
-})
 
 describe('ensurePhotosLibraryPermission', () => {
   beforeEach(() => {
@@ -190,7 +159,7 @@ describe('deleteMediaLibraryAssets', () => {
 
     await deleteMediaLibraryAssets(['asset-1', 'asset-1', ''])
 
-    expect(getPermissionsAsync).toHaveBeenCalledWith(false, ['photo', 'video'])
+    expect(getPermissionsAsync).toHaveBeenCalledWith(false, ['photo'])
     expect(Asset.delete).toHaveBeenCalledWith([{ id: 'asset-1' }])
   })
 

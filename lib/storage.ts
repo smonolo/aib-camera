@@ -79,8 +79,12 @@ function normalizeAuditLogEntry(
   }
 }
 
-function normalizeCaptureKind(raw: unknown): CaptureRecord['kind'] {
-  return raw === 'video' ? 'video' : 'photo'
+function isLegacyVideoRecord(raw: unknown): boolean {
+  return (
+    raw != null &&
+    typeof raw === 'object' &&
+    (raw as { kind?: unknown }).kind === 'video'
+  )
 }
 
 function normalizeCaptureRecord(
@@ -89,7 +93,6 @@ function normalizeCaptureRecord(
   return {
     id: raw.id,
     uri: raw.uri,
-    kind: normalizeCaptureKind(raw.kind),
     mediaLibraryAssetId:
       typeof raw.mediaLibraryAssetId === 'string' && raw.mediaLibraryAssetId
         ? raw.mediaLibraryAssetId
@@ -107,9 +110,6 @@ function normalizeCaptureRecord(
         )
       : [],
     stampConfigSnapshot: normalizeStampSettings(raw.stampConfigSnapshot),
-    durationMs: typeof raw.durationMs === 'number' ? raw.durationMs : null,
-    posterUri:
-      typeof raw.posterUri === 'string' && raw.posterUri ? raw.posterUri : null,
   }
 }
 
@@ -155,7 +155,14 @@ export async function loadCaptures(): Promise<CaptureRecord[]> {
     parsed == null
       ? []
       : sortByTakenAtDesc(
-          (parsed as CaptureRecord[]).map(normalizeCaptureRecord)
+          parsed
+            .filter(item => !isLegacyVideoRecord(item))
+            .map(item =>
+              normalizeCaptureRecord(
+                item as Partial<CaptureRecord> &
+                  Pick<CaptureRecord, 'id' | 'uri' | 'takenAt'>
+              )
+            )
         )
   return capturesCache
 }

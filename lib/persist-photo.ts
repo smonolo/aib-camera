@@ -38,19 +38,3 @@ async function copyIntoCaptures(
 export async function persistRawPhoto(photoUri: string): Promise<string> {
   return copyIntoCaptures(photoUri, `aib-${Date.now()}.jpg`)
 }
-
-export async function persistRawVideo(videoUri: string): Promise<string> {
-  return copyIntoCaptures(videoUri, `aib-${Date.now()}.mp4`)
-}
-
-export async function persistJpegCopy(
-  sourceUri: string,
-  prefix = 'aib-poster'
-): Promise<string> {
-  return copyIntoCaptures(sourceUri, `${prefix}-${Date.now()}.jpg`)
-}
-
-export function newCaptureOutputUri(extension: 'jpg' | 'png' | 'mp4'): string {
-  const filename = `aib-${Date.now()}.${extension}`
-  return new File(capturesDirectory(), filename).uri
-}

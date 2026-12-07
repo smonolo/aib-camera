@@ -1,8 +1,4 @@
-import {
-  CameraView,
-  useMicrophonePermissions,
-  type FlashMode,
-} from 'expo-camera'
+import { CameraView, type FlashMode } from 'expo-camera'
 import * as Haptics from '@/lib/haptics'
 import { Image } from 'expo-image'
 import { useKeepAwake } from 'expo-keep-awake'
@@ -32,7 +28,6 @@ import {
   AimModeControl,
   openAimTargetSheet,
 } from '@/components/AimTargetControls'
-import { AppIcon } from '@/components/AppIcon'
 import { CameraChromeButton } from '@/components/CameraChromeButton'
 import { PermissionGate } from '@/components/PermissionGate'
 import { StampOverlay } from '@/components/StampOverlay'
@@ -42,18 +37,12 @@ import {
   formatZoomLabel,
   type ZoomOption,
 } from '@/lib/camera-zoom'
-import {
-  finalizeCapture,
-  finalizeVideoCapture,
-  resolveCaptureGeo,
-} from '@/lib/capture'
-import { VIDEO_MAX_DURATION_SEC } from '@/lib/config'
+import { finalizeCapture, resolveCaptureGeo } from '@/lib/capture'
 import { errorMessage } from '@/lib/errors'
 import { fonts } from '@/lib/fonts'
 import { useI18n } from '@/lib/i18n/locale-context'
 import { warn } from '@/lib/soft'
 import { CAMERA, cameraBottomChrome, cameraLetterboxLayout } from '@/lib/layout'
-import { capturePreviewUri } from '@/lib/media'
 import { useStampSettings } from '@/lib/settings-context'
 import {
   stampChromePad,
@@ -71,8 +60,6 @@ import {
 import { useCameraZoom } from '@/lib/use-camera-zoom'
 import { createSerialQueue } from '@/lib/util'
 
-type CaptureMode = 'picture' | 'video'
-
 export default function CameraScreen() {
   return (
     <PermissionGate>
@@ -89,31 +76,22 @@ function CameraExperience() {
   const rootRef = useRef<HostInstance>(null)
   const cameraRef = useRef<CameraView>(null)
   const zoomBtnRef = useRef<HostInstance>(null)
-  const modeBtnRef = useRef<HostInstance>(null)
-  const chromeMenuRef = useRef<'mode' | 'zoom' | null>(null)
+  const zoomMenuOpenRef = useRef(false)
   const { settings } = useStampSettings()
   const { showError } = useToast()
   const { copy, locale } = useI18n()
   const enqueue = useRef(createSerialQueue()).current
   const lightChrome = scheme === 'light'
-  const [micPermission, requestMicPermission] = useMicrophonePermissions()
 
   const [flash, setFlash] = useState<FlashMode>('off')
-  const [captureMode, setCaptureMode] = useState<CaptureMode>('picture')
-  const [chromeMenu, setChromeMenu] = useState<'mode' | 'zoom' | null>(null)
+  const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
   const [menuAnchor, setMenuAnchor] = useState<{
     right: number
     bottom: number
   } | null>(null)
-  const [muteAudio, setMuteAudio] = useState(true)
-  const [recording, setRecording] = useState(false)
-  const [recordingElapsedSec, setRecordingElapsedSec] = useState(0)
   const [shutterBusy, setShutterBusy] = useState(false)
   const [pendingProcessing, setPendingProcessing] = useState(0)
   const shutterBusyRef = useRef(false)
-  const recordingRef = useRef(false)
-  const videoSnapRef = useRef<GeoSnapshot | null>(null)
-  const videoSettingsRef = useRef<StampSettings | null>(null)
   const [cameraReady, setCameraReady] = useState(false)
   const [latestCapture, setLatestCapture] = useState<CaptureRecord | null>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
@@ -206,9 +184,9 @@ function CameraExperience() {
     router.push(`/photo/${latestCapture.id}`)
   }, [latestCapture])
 
-  const closeChromeMenu = useCallback(() => {
-    chromeMenuRef.current = null
-    setChromeMenu(null)
+  const closeZoomMenu = useCallback(() => {
+    zoomMenuOpenRef.current = false
+    setZoomMenuOpen(false)
     setMenuAnchor(null)
   }, [])
 
@@ -218,139 +196,69 @@ function CameraExperience() {
   }, [])
 
   const openStampSettings = useCallback(() => {
-    closeChromeMenu()
+    closeZoomMenu()
     void Haptics.selectionAsync()
     router.push('/configuration')
-  }, [closeChromeMenu])
+  }, [closeZoomMenu])
 
   const openAimTarget = useCallback(() => {
-    closeChromeMenu()
+    closeZoomMenu()
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
     openAimTargetSheet()
-  }, [closeChromeMenu])
+  }, [closeZoomMenu])
 
   const reportCaptureError = useCallback(
-    (error: unknown, video = false) => {
-      warn(video ? 'Video capture failed' : 'Capture failed', error)
+    (error: unknown) => {
+      warn('Capture failed', error)
       showError(
-        video ? copy.camera.videoFailed : copy.camera.captureFailed,
-        errorMessage(
-          error,
-          video ? copy.camera.videoFailedBody : copy.camera.captureFailedBody
-        )
+        copy.camera.captureFailed,
+        errorMessage(error, copy.camera.captureFailedBody)
       )
     },
-    [
-      copy.camera.captureFailed,
-      copy.camera.captureFailedBody,
-      copy.camera.videoFailed,
-      copy.camera.videoFailedBody,
-      showError,
-    ]
+    [copy.camera.captureFailed, copy.camera.captureFailedBody, showError]
   )
 
-  const ensureMicForVideo = useCallback(async (): Promise<boolean> => {
-    if (micPermission?.granted) {
-      setMuteAudio(false)
-      return true
+  const toggleZoomMenu = useCallback(() => {
+    if (shutterBusyRef.current) return
+    void Haptics.selectionAsync()
+    if (zoomMenuOpenRef.current) {
+      closeZoomMenu()
+      return
     }
-    try {
-      const result = await requestMicPermission()
-      setMuteAudio(!result.granted)
-      return result.granted
-    } catch (error) {
-      warn('Microphone permission request failed', error)
-      setMuteAudio(true)
-      return false
+
+    const btn = zoomBtnRef.current
+    const root = rootRef.current
+    if (!btn || !root) {
+      zoomMenuOpenRef.current = true
+      setMenuAnchor(null)
+      setZoomMenuOpen(true)
+      return
     }
-  }, [micPermission?.granted, requestMicPermission])
 
-  useEffect(() => {
-    if (micPermission?.granted) setMuteAudio(false)
-  }, [micPermission?.granted])
-
-  const setMode = useCallback(
-    (next: CaptureMode) => {
-      closeChromeMenu()
-      if (recordingRef.current || next === captureMode) return
-      void Haptics.selectionAsync()
-      shutterBusyRef.current = false
-      setShutterBusy(false)
-      setCameraReady(false)
-      setCaptureMode(next)
-      if (next === 'video') {
-        void ensureMicForVideo()
-      }
-    },
-    [captureMode, closeChromeMenu, ensureMicForVideo]
-  )
-
-  const toggleChromeMenu = useCallback(
-    (menu: 'mode' | 'zoom') => {
-      if (recordingRef.current || shutterBusyRef.current) return
-      void Haptics.selectionAsync()
-      if (chromeMenuRef.current === menu) {
-        closeChromeMenu()
-        return
-      }
-
-      const btn = (menu === 'zoom' ? zoomBtnRef : modeBtnRef).current
-      const root = rootRef.current
-      if (!btn || !root) {
-        chromeMenuRef.current = menu
-        setMenuAnchor(null)
-        setChromeMenu(menu)
-        return
-      }
-
-      btn.measureInWindow((bx, by, bw) => {
-        root.measureInWindow((rx, ry, rw, rh) => {
-          chromeMenuRef.current = menu
-          setMenuAnchor({
-            right: rw - (bx - rx + bw),
-            bottom: rh - (by - ry) + 10,
-          })
-          setChromeMenu(menu)
+    btn.measureInWindow((bx, by, bw) => {
+      root.measureInWindow((rx, ry, rw, rh) => {
+        zoomMenuOpenRef.current = true
+        setMenuAnchor({
+          right: rw - (bx - rx + bw),
+          bottom: rh - (by - ry) + 10,
         })
+        setZoomMenuOpen(true)
       })
-    },
-    [closeChromeMenu]
-  )
+    })
+  }, [closeZoomMenu])
 
   const selectZoomOption = useCallback(
     (option: ZoomOption) => {
-      closeChromeMenu()
+      closeZoomMenu()
       applyZoomOption(option)
     },
-    [applyZoomOption, closeChromeMenu]
+    [applyZoomOption, closeZoomMenu]
   )
 
   useEffect(() => {
-    if (recording) closeChromeMenu()
-  }, [closeChromeMenu, recording])
-
-  useEffect(() => {
-    if (chromeMenuRef.current == null) return
-    closeChromeMenu()
-  }, [closeChromeMenu, viewport.width, viewport.height])
-
-  useEffect(() => {
-    if (!recording) {
-      setRecordingElapsedSec(0)
-      return
-    }
-    setRecordingElapsedSec(0)
-    const started = Date.now()
-    const timer = setInterval(() => {
-      setRecordingElapsedSec(
-        Math.min(
-          VIDEO_MAX_DURATION_SEC,
-          Math.floor((Date.now() - started) / 1000)
-        )
-      )
-    }, 250)
-    return () => clearInterval(timer)
-  }, [recording])
+    if (!zoomMenuOpenRef.current) return
+    closeZoomMenu()
+  }, [closeZoomMenu, viewport.width, viewport.height])
 
   const queueCapture = useCallback(
     (photoUri: string, snap: GeoSnapshot, stampSettings: StampSettings) => {
@@ -360,24 +268,6 @@ function CameraExperience() {
           setLatestCapture(await finalizeCapture(photoUri, snap, stampSettings))
         } catch (error) {
           reportCaptureError(error)
-        } finally {
-          setPendingProcessing(count => Math.max(0, count - 1))
-        }
-      })
-    },
-    [enqueue, reportCaptureError]
-  )
-
-  const queueVideoCapture = useCallback(
-    (videoUri: string, snap: GeoSnapshot, stampSettings: StampSettings) => {
-      setPendingProcessing(count => count + 1)
-      void enqueue(async () => {
-        try {
-          setLatestCapture(
-            await finalizeVideoCapture(videoUri, snap, stampSettings)
-          )
-        } catch (error) {
-          reportCaptureError(error, true)
         } finally {
           setPendingProcessing(count => Math.max(0, count - 1))
         }
@@ -417,85 +307,6 @@ function CameraExperience() {
     settings,
   ])
 
-  const stopVideo = useCallback(() => {
-    if (!recordingRef.current || !cameraRef.current) return
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-    try {
-      cameraRef.current.stopRecording()
-    } catch (error) {
-      reportCaptureError(error, true)
-      recordingRef.current = false
-      setRecording(false)
-      shutterBusyRef.current = false
-      setShutterBusy(false)
-    }
-  }, [reportCaptureError])
-
-  const startVideo = useCallback(async () => {
-    if (
-      !cameraReady ||
-      shutterBusyRef.current ||
-      recordingRef.current ||
-      !cameraRef.current
-    ) {
-      return
-    }
-
-    shutterBusyRef.current = true
-    setShutterBusy(true)
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-
-    try {
-      await ensureMicForVideo()
-      const snap = await resolveCaptureGeo()
-      const stampSettings = cloneStampSettings(settings)
-      videoSnapRef.current = snap
-      videoSettingsRef.current = stampSettings
-      recordingRef.current = true
-      setRecording(true)
-
-      const video = await cameraRef.current.recordAsync({
-        maxDuration: VIDEO_MAX_DURATION_SEC,
-      })
-
-      recordingRef.current = false
-      setRecording(false)
-
-      if (!video?.uri) throw new Error(copy.camera.videoFailed)
-
-      queueVideoCapture(
-        video.uri,
-        videoSnapRef.current ?? snap,
-        videoSettingsRef.current ?? stampSettings
-      )
-    } catch (error) {
-      recordingRef.current = false
-      setRecording(false)
-      reportCaptureError(error, true)
-    } finally {
-      shutterBusyRef.current = false
-      setShutterBusy(false)
-      videoSnapRef.current = null
-      videoSettingsRef.current = null
-    }
-  }, [
-    cameraReady,
-    copy.camera.videoFailed,
-    ensureMicForVideo,
-    queueVideoCapture,
-    reportCaptureError,
-    settings,
-  ])
-
-  const onShutterPress = useCallback(() => {
-    if (captureMode === 'video') {
-      if (recordingRef.current) stopVideo()
-      else void startVideo()
-      return
-    }
-    void takePhoto()
-  }, [captureMode, startVideo, stopVideo, takePhoto])
-
   const swipeToPhotos = useMemo(
     () =>
       Gesture.Pan()
@@ -509,7 +320,7 @@ function CameraExperience() {
   const pinchToZoom = useMemo(
     () =>
       Gesture.Pinch()
-        .enabled(cameraReady && !shutterBusy && !recording)
+        .enabled(cameraReady && !shutterBusy)
         .onBegin(() => {
           pinchStartFactor.value = liveFactorShared.value
         })
@@ -525,7 +336,6 @@ function CameraExperience() {
     [
       cameraReady,
       shutterBusy,
-      recording,
       beginPinchZoom,
       updatePinchZoom,
       endPinchZoom,
@@ -576,9 +386,6 @@ function CameraExperience() {
   const flashOn = flash === 'on'
   const thumbTop = (CAMERA.shutterRow - CAMERA.thumbSize) / 2
   const showThumb = latestCapture != null || pendingProcessing > 0
-  const recentPreviewUri = latestCapture
-    ? capturePreviewUri(latestCapture)
-    : null
   const previewReady = letterbox.previewHeight > 0
   const flashButton = (
     <CameraChromeButton
@@ -604,9 +411,7 @@ function CameraExperience() {
       disabled={!latestCapture}
       accessibilityLabel={
         pendingProcessing > 0 && !latestCapture
-          ? captureMode === 'video'
-            ? copy.camera.processingVideo
-            : copy.camera.processingPhoto
+          ? copy.camera.processingPhoto
           : copy.camera.recentPhoto
       }
       style={{
@@ -628,39 +433,11 @@ function CameraExperience() {
         }}
       >
         {latestCapture ? (
-          <>
-            {recentPreviewUri ? (
-              <Image
-                source={{ uri: recentPreviewUri }}
-                style={{ width: '100%', height: '100%' }}
-                contentFit="cover"
-              />
-            ) : null}
-            {latestCapture.kind === 'video' ? (
-              <View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  left: 4,
-                  bottom: 4,
-                  paddingHorizontal: 5,
-                  paddingVertical: 1,
-                  borderRadius: radii.full,
-                  backgroundColor: 'rgba(0,0,0,0.55)',
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: fonts.semibold,
-                    fontSize: 9,
-                    color: '#FAFAFA',
-                  }}
-                >
-                  {copy.photos.videoBadge}
-                </Text>
-              </View>
-            ) : null}
-          </>
+          <Image
+            source={{ uri: latestCapture.uri }}
+            style={{ width: '100%', height: '100%' }}
+            contentFit="cover"
+          />
         ) : null}
         {pendingProcessing > 0 ? (
           <View
@@ -720,43 +497,21 @@ function CameraExperience() {
       }}
     >
       <CameraChromeButton
-        onPress={() => toggleChromeMenu('zoom')}
+        onPress={toggleZoomMenu}
         accessibilityLabel={`${copy.camera.zoom} ${zoomLevelLabel}`}
         label={zoomLevelLabel}
       />
     </View>
   ) : null
 
-  const modeButton = (
-    <View
-      ref={modeBtnRef}
-      collapsable={false}
-      style={{
-        width: CAMERA.sideButton,
-        height: CAMERA.sideButton,
-      }}
-    >
-      <CameraChromeButton
-        onPress={() => toggleChromeMenu('mode')}
-        accessibilityLabel={copy.camera.modeToggle}
-        name={captureMode === 'video' ? 'videocamera' : 'camera'}
-      />
-    </View>
-  )
-
-  const chromeMenuPanel =
-    chromeMenu == null ? null : (
+  const zoomMenuPanel =
+    !zoomMenuOpen || !showZoomChrome ? null : (
       <View
         pointerEvents="box-none"
         style={{
           position: 'absolute',
           zIndex: 22,
-          right:
-            menuAnchor?.right ??
-            CAMERA.thumbInset +
-              (chromeMenu === 'zoom' && showZoomChrome
-                ? CAMERA.sideButton + CAMERA.chromeStackGap
-                : 0),
+          right: menuAnchor?.right ?? CAMERA.thumbInset,
           bottom:
             menuAnchor?.bottom ??
             bottomPad +
@@ -773,95 +528,39 @@ function CameraExperience() {
             : 'rgba(255,255,255,0.12)',
         }}
       >
-        {chromeMenu === 'zoom'
-          ? zoomOptions.map(option => {
-              const selected = option.key === selectedZoomKey
-              const display = formatZoomLabel(option.factor, useCommaZoom, true)
-              return (
-                <Pressable
-                  key={option.key}
-                  onPress={() => selectZoomOption(option)}
-                  accessibilityRole="menuitem"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${copy.camera.zoom} ${display}`}
-                  style={chromeMenuRowStyle(selected)}
-                >
-                  <Text
-                    style={{
-                      fontFamily: fonts.semibold,
-                      fontSize: 14,
-                      color: colors.fg,
-                      fontVariant: ['tabular-nums'],
-                    }}
-                  >
-                    {display}
-                  </Text>
-                </Pressable>
-              )
-            })
-          : (['picture', 'video'] as const).map(mode => {
-              const selected = captureMode === mode
-              const label =
-                mode === 'picture'
-                  ? copy.camera.modePhoto
-                  : copy.camera.modeVideo
-              return (
-                <Pressable
-                  key={mode}
-                  onPress={() => setMode(mode)}
-                  accessibilityRole="menuitem"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={label}
-                  style={chromeMenuRowStyle(selected)}
-                >
-                  <AppIcon
-                    name={mode === 'picture' ? 'camera' : 'videocamera'}
-                    size={18}
-                    color={colors.fg}
-                  />
-                  <Text
-                    style={{
-                      fontFamily: fonts.semibold,
-                      fontSize: 14,
-                      color: colors.fg,
-                    }}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              )
-            })}
+        {zoomOptions.map(option => {
+          const selected = option.key === selectedZoomKey
+          const display = formatZoomLabel(option.factor, useCommaZoom, true)
+          return (
+            <Pressable
+              key={option.key}
+              onPress={() => selectZoomOption(option)}
+              accessibilityRole="menuitem"
+              accessibilityState={{ selected }}
+              accessibilityLabel={`${copy.camera.zoom} ${display}`}
+              style={chromeMenuRowStyle(selected)}
+            >
+              <Text
+                style={{
+                  fontFamily: fonts.semibold,
+                  fontSize: 14,
+                  color: colors.fg,
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {display}
+              </Text>
+            </Pressable>
+          )
+        })}
       </View>
     )
 
-  const rightChromeStack = (vertical: boolean) => (
-    <View
-      pointerEvents="box-none"
-      style={{
-        zIndex: 21,
-        flexDirection: vertical ? 'column' : 'row',
-        alignItems: 'center',
-        gap: CAMERA.chromeStackGap,
-      }}
-    >
-      {zoomButton}
-      {modeButton}
-    </View>
-  )
-
-  const recordingLabel = `${String(Math.floor(recordingElapsedSec / 60)).padStart(2, '0')}:${String(recordingElapsedSec % 60).padStart(2, '0')}`
-
   const shutterButton = (
     <Pressable
-      onPress={onShutterPress}
-      disabled={!cameraReady || (shutterBusy && !recording)}
-      accessibilityLabel={
-        captureMode === 'video'
-          ? recording
-            ? copy.camera.shutterVideoStop
-            : copy.camera.shutterVideoStart
-          : copy.camera.shutter
-      }
+      onPress={() => void takePhoto()}
+      disabled={!cameraReady || shutterBusy}
+      accessibilityLabel={copy.camera.shutter}
       style={{
         width: CAMERA.shutterOuter,
         height: CAMERA.shutterOuter,
@@ -870,24 +569,15 @@ function CameraExperience() {
         borderColor: lightChrome ? colors.fg : 'rgba(255,255,255,0.85)',
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: shutterBusy && !recording ? 0.7 : 1,
+        opacity: shutterBusy ? 0.7 : 1,
       }}
     >
       <View
         style={{
-          width: recording ? CAMERA.shutterInner * 0.55 : CAMERA.shutterInner,
-          height: recording ? CAMERA.shutterInner * 0.55 : CAMERA.shutterInner,
-          borderRadius: recording
-            ? 8
-            : captureMode === 'video'
-              ? radii.full
-              : radii.full,
-          backgroundColor:
-            captureMode === 'video'
-              ? '#E11D48'
-              : lightChrome
-                ? colors.fg
-                : '#FFFFFF',
+          width: CAMERA.shutterInner,
+          height: CAMERA.shutterInner,
+          borderRadius: radii.full,
+          backgroundColor: lightChrome ? colors.fg : '#FFFFFF',
         }}
       />
     </Pressable>
@@ -905,14 +595,11 @@ function CameraExperience() {
         }}
       >
         <CameraView
-          key={captureMode}
           ref={cameraRef}
           style={{ flex: 1 }}
           facing="back"
           flash={flash}
           zoom={zoom}
-          mode={captureMode}
-          mute={captureMode === 'video' && muteAudio}
           selectedLens={Platform.OS === 'ios' ? selectedLens : undefined}
           onCameraReady={() => {
             setCameraReady(true)
@@ -944,52 +631,6 @@ function CameraExperience() {
             letterbox.previewHeight
           )}
         />
-
-        {recording ? (
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: chromePad,
-              alignSelf: 'center',
-              left: 0,
-              right: 0,
-              alignItems: 'center',
-            }}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: radii.full,
-                backgroundColor: 'rgba(0,0,0,0.55)',
-              }}
-            >
-              <View
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: radii.full,
-                  backgroundColor: '#E11D48',
-                }}
-              />
-              <Text
-                accessibilityLabel={`${copy.camera.recording} ${recordingLabel}`}
-                style={{
-                  fontFamily: fonts.semibold,
-                  fontSize: 13,
-                  color: '#FFFFFF',
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {recordingLabel}
-              </Text>
-            </View>
-          </View>
-        ) : null}
       </View>
     </GestureDetector>
   )
@@ -1003,11 +644,11 @@ function CameraExperience() {
     >
       {previewReady ? (
         <>
-          {chromeMenu != null ? (
+          {zoomMenuOpen ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={copy.aim.close}
-              onPress={closeChromeMenu}
+              onPress={closeZoomMenu}
               style={{
                 position: 'absolute',
                 zIndex: 20,
@@ -1018,7 +659,7 @@ function CameraExperience() {
               }}
             />
           ) : null}
-          {chromeMenuPanel}
+          {zoomMenuPanel}
           {letterbox.landscape ? (
             <>
               <View
@@ -1083,7 +724,7 @@ function CameraExperience() {
                   >
                     {recentThumb}
                     {shutterButton}
-                    {rightChromeStack(true)}
+                    {zoomButton}
                   </View>
                 </View>
               </View>
@@ -1174,16 +815,18 @@ function CameraExperience() {
 
                   {shutterButton}
 
-                  <View
-                    pointerEvents="box-none"
-                    style={{
-                      position: 'absolute',
-                      right: CAMERA.thumbInset,
-                      bottom: (CAMERA.shutterRow - CAMERA.sideButton) / 2,
-                    }}
-                  >
-                    {rightChromeStack(false)}
-                  </View>
+                  {zoomButton ? (
+                    <View
+                      pointerEvents="box-none"
+                      style={{
+                        position: 'absolute',
+                        right: CAMERA.thumbInset,
+                        bottom: (CAMERA.shutterRow - CAMERA.sideButton) / 2,
+                      }}
+                    >
+                      {zoomButton}
+                    </View>
+                  ) : null}
                 </View>
               </View>
             </>

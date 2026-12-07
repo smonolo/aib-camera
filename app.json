@@ -8,18 +8,17 @@
     "icon": "./assets/images/icon.png",
     "scheme": "aibcamera",
     "userInterfaceStyle": "automatic",
-    "description": "Fotocamera indipendente per chiunque: scatta foto e registra video geolocalizzati di incendi boschivi (AIB) con data, ora, GPS e luogo stampati sul JPEG o sul video. Funziona offline; la posizione è opzionale. Non riservata a enti o professionisti.",
+    "description": "Fotocamera indipendente per chiunque: scatta foto geolocalizzate di incendi boschivi (AIB) con data, ora, GPS e luogo stampati sul JPEG. Funziona offline; la posizione è opzionale. Non riservata a enti o professionisti.",
     "primaryColor": "#F5F5F5",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "dev.smnl.aibcamera",
-      "buildNumber": "21",
+      "buildNumber": "22",
       "infoPlist": {
-        "NSCameraUsageDescription": "AIB Camera usa la fotocamera per scattare foto e registrare video con data, ora e posizione per attività di antincendio boschivo.",
-        "NSMicrophoneUsageDescription": "AIB Camera usa il microfono per registrare l’audio nei video. Puoi registrare anche senza microfono.",
-        "NSLocationWhenInUseUsageDescription": "AIB Camera usa la tua posizione GPS per stampare coordinate, altitudine, direzione e luogo sulla foto o sul video.",
-        "NSPhotoLibraryAddUsageDescription": "AIB Camera salva le foto e i video timbrati nell'album AIB Camera.",
-        "NSPhotoLibraryUsageDescription": "AIB Camera può accedere alla libreria Foto per salvare e rimuovere le foto e i video scattati con l'app."
+        "NSCameraUsageDescription": "AIB Camera usa la fotocamera per scattare foto con data, ora e posizione per attività di antincendio boschivo.",
+        "NSLocationWhenInUseUsageDescription": "AIB Camera usa la tua posizione GPS per stampare coordinate, altitudine, direzione e luogo sulla foto.",
+        "NSPhotoLibraryAddUsageDescription": "AIB Camera salva le foto timbrate nell'album AIB Camera.",
+        "NSPhotoLibraryUsageDescription": "AIB Camera può accedere alla libreria Foto per salvare e rimuovere le foto scattate con l'app."
       },
       "config": {
         "usesNonExemptEncryption": false
@@ -46,7 +45,7 @@
     },
     "android": {
       "package": "dev.smnl.aibcamera",
-      "versionCode": 12,
+      "versionCode": 13,
       "userInterfaceStyle": "automatic",
       "adaptiveIcon": {
         "backgroundColor": "#AF2525",
@@ -58,14 +57,12 @@
       "blockedPermissions": ["android.permission.READ_MEDIA_AUDIO"],
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_MEDIA_VIDEO"
+        "android.permission.READ_MEDIA_IMAGES"
       ]
     },
     "plugins": [
@@ -93,26 +90,25 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "AIB Camera usa la fotocamera per scattare foto e registrare video con data, ora e posizione.",
-          "microphonePermission": "AIB Camera usa il microfono per registrare l’audio nei video. Puoi registrare anche senza microfono.",
-          "recordAudioAndroid": true,
+          "cameraPermission": "AIB Camera usa la fotocamera per scattare foto con data, ora e posizione.",
+          "recordAudioAndroid": false,
           "barcodeScannerEnabled": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "AIB Camera usa la tua posizione GPS per stampare coordinate, altitudine, direzione e luogo sulla foto o sul video."
+          "locationWhenInUsePermission": "AIB Camera usa la tua posizione GPS per stampare coordinate, altitudine, direzione e luogo sulla foto."
         }
       ],
       "expo-screen-orientation",
       [
         "expo-media-library",
         {
-          "photosPermission": "AIB Camera può salvare e rimuovere le foto e i video timbrati nell'album AIB Camera.",
-          "savePhotosPermission": "AIB Camera salva le foto e i video con timbro nell'album AIB Camera.",
+          "photosPermission": "AIB Camera può salvare e rimuovere le foto timbrate nell'album AIB Camera.",
+          "savePhotosPermission": "AIB Camera salva le foto con timbro nell'album AIB Camera.",
           "isAccessMediaLocationEnabled": false,
-          "granularPermissions": ["photo", "video"]
+          "granularPermissions": ["photo"]
         }
       ],
       "expo-sharing",
@@ -126,9 +122,7 @@
           "enforceContrast": false
         }
       ],
-      "expo-web-browser",
-      "expo-video",
-      "react-native-video-pipeline"
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

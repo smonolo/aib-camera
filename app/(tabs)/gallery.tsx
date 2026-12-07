@@ -36,7 +36,7 @@ import {
   type GalleryPhotoRow,
   type GalleryPhotoSection,
 } from '@/lib/gallery'
-import { capturePreviewUri, deleteCaptures, shareCaptures } from '@/lib/media'
+import { deleteCaptures, shareCaptures } from '@/lib/media'
 import { loadCaptures } from '@/lib/storage'
 import { radii, useAppColors } from '@/lib/theme'
 import type { CaptureRecord } from '@/lib/types'
@@ -132,18 +132,11 @@ export default function PhotosScreen() {
   const confirmDeleteSelected = useCallback(() => {
     if (selectedCaptures.length === 0) return
     const count = selectedCaptures.length
-    const onlyVideo = count === 1 && selectedCaptures[0]?.kind === 'video'
     const title =
-      count === 1
-        ? onlyVideo
-          ? copy.photos.deleteVideoTitle
-          : copy.photos.deleteTitle
-        : copy.photos.deleteManyTitle
+      count === 1 ? copy.photos.deleteTitle : copy.photos.deleteManyTitle
     const body =
       count === 1
-        ? onlyVideo
-          ? copy.photos.deleteVideoBody
-          : copy.photos.deleteBody
+        ? copy.photos.deleteBody
         : copy.photos.deleteManyBody.replace('{n}', String(count))
 
     Alert.alert(title, body, [
@@ -459,8 +452,6 @@ const GalleryTile = memo(function GalleryTile({
   onLongPress: () => void
 }) {
   const colors = useAppColors()
-  const { copy } = useI18n()
-  const previewUri = capturePreviewUri(item)
 
   return (
     <Pressable
@@ -474,38 +465,12 @@ const GalleryTile = memo(function GalleryTile({
         backgroundColor: colors.surfaceMuted,
       }}
     >
-      {previewUri ? (
-        <Image
-          source={{ uri: previewUri }}
-          recyclingKey={item.id}
-          style={{ width: '100%', height: '100%' }}
-          contentFit="cover"
-        />
-      ) : null}
-      {item.kind === 'video' ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: 6,
-            bottom: 6,
-            paddingHorizontal: 6,
-            paddingVertical: 2,
-            borderRadius: radii.full,
-            backgroundColor: 'rgba(0,0,0,0.55)',
-          }}
-        >
-          <Text
-            style={{
-              fontFamily: fonts.semibold,
-              fontSize: 10,
-              color: '#FFFFFF',
-            }}
-          >
-            {copy.photos.videoBadge}
-          </Text>
-        </View>
-      ) : null}
+      <Image
+        source={{ uri: item.uri }}
+        recyclingKey={item.id}
+        style={{ width: '100%', height: '100%' }}
+        contentFit="cover"
+      />
       {selecting ? (
         <View
           pointerEvents="none"
