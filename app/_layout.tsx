@@ -25,6 +25,7 @@ import { warn } from '@/lib/soft'
 import { useHeadingOrientationSync } from '@/lib/use-heading-orientation'
 import { SettingsProvider } from '@/lib/settings-context'
 import {
+  hydrateThemePreference,
   navigationTheme,
   palette,
   useAppColorScheme,
@@ -93,6 +94,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     void hydrateGeoSource()
+    void hydrateThemePreference()
   }, [])
 
   useEffect(() => {

@@ -34,6 +34,9 @@ type MapWebViewProps = {
   originWhitelist?: string[]
   source: { html: string }
   onLoadEnd?: () => void
+  onError?: () => void
+  onRenderProcessGone?: () => void
+  onContentProcessDidTerminate?: () => void
   onMessage?: (event: { nativeEvent: { data: string } }) => void
   javaScriptEnabled?: boolean
   domStorageEnabled?: boolean
@@ -172,6 +175,15 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
       pushTimerRef.current = setTimeout(run, 180)
     }, [])
 
+    const resetReady = useCallback(() => {
+      readyRef.current = false
+      const pending = pendingCaptureRef.current
+      if (!pending) return
+      clearTimeout(pending.timer)
+      pendingCaptureRef.current = null
+      pending.reject(new Error('Map unavailable'))
+    }, [])
+
     const invalidateSize = useCallback(() => {
       if (!readyRef.current) return
       webRef.current?.injectJavaScript(leafletInvalidateSizeScript())
@@ -287,6 +299,9 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
             )
             setTimeout(invalidateSize, 50)
           }}
+          onError={resetReady}
+          onRenderProcessGone={resetReady}
+          onContentProcessDidTerminate={resetReady}
           cacheEnabled
           allowsInlineMediaPlayback={false}
           mediaPlaybackRequiresUserAction

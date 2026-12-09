@@ -1,4 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { DarkTheme, DefaultTheme, type Theme } from 'expo-router'
+import { colorScheme } from 'nativewind'
 import { useEffect, useState } from 'react'
 import {
   Appearance,
@@ -6,24 +8,140 @@ import {
 } from 'react-native'
 
 import { fonts } from './fonts'
+import { softTry, softVoid } from './soft'
 
 export type AppColorScheme = 'light' | 'dark'
+export type ThemePreference = 'system' | 'light' | 'dark'
+
+export const THEME_STORAGE_KEY = 'aib-camera.theme.v1'
+
+let currentThemePreference: ThemePreference = 'system'
+let themeHydrated = false
+let themeHydratePromise: Promise<void> | null = null
+const themeListeners = new Set<() => void>()
+
+export function normalizeThemePreference(value: unknown): ThemePreference {
+  if (value === 'light' || value === 'dark' || value === 'system') {
+    return value
+  }
+  return 'system'
+}
+
+function notifyThemeListeners() {
+  for (const listener of themeListeners) {
+    listener()
+  }
+}
+
+function applyColorScheme(preference: ThemePreference) {
+  try {
+    colorScheme.set(preference)
+  } catch {}
+}
+
+export function getThemePreference(): ThemePreference {
+  return currentThemePreference
+}
+
+export function subscribeThemePreference(listener: () => void): () => void {
+  themeListeners.add(listener)
+  return () => {
+    themeListeners.delete(listener)
+  }
+}
+
+export async function hydrateThemePreference(): Promise<void> {
+  if (themeHydrated) return
+  if (themeHydratePromise) return themeHydratePromise
+
+  themeHydratePromise = (async () => {
+    const loaded = await softTry(
+      'Theme load failed',
+      async () => AsyncStorage.getItem(THEME_STORAGE_KEY),
+      null
+    )
+    if (loaded != null) {
+      const next = normalizeThemePreference(loaded)
+      currentThemePreference = next
+      applyColorScheme(next)
+      notifyThemeListeners()
+    }
+    themeHydrated = true
+  })()
+
+  try {
+    await themeHydratePromise
+  } finally {
+    themeHydratePromise = null
+  }
+}
+
+export async function setThemePreference(
+  preference: ThemePreference
+): Promise<void> {
+  const next = normalizeThemePreference(preference)
+  currentThemePreference = next
+  applyColorScheme(next)
+  notifyThemeListeners()
+  await softVoid('Theme persist failed', () =>
+    AsyncStorage.setItem(THEME_STORAGE_KEY, next)
+  )
+}
+
+export function resetThemePreferenceForTests(): void {
+  currentThemePreference = 'system'
+  themeHydrated = false
+  themeHydratePromise = null
+  themeListeners.clear()
+}
+
+export function useThemePreference(): {
+  preference: ThemePreference
+  setPreference: (next: ThemePreference) => Promise<void>
+} {
+  const [preference, setPreferenceState] =
+    useState<ThemePreference>(getThemePreference)
+
+  useEffect(() => {
+    setPreferenceState(getThemePreference())
+    return subscribeThemePreference(() => {
+      setPreferenceState(getThemePreference())
+    })
+  }, [])
+
+  return {
+    preference,
+    setPreference: setThemePreference,
+  }
+}
 
 export function useAppColorScheme(): AppColorScheme {
   const system = useSystemColorScheme()
-  const [scheme, setScheme] = useState<AppColorScheme>(() =>
+  const [preference, setPreference] =
+    useState<ThemePreference>(getThemePreference)
+  const [systemScheme, setSystemScheme] = useState<AppColorScheme>(() =>
     resolveScheme(Appearance.getColorScheme() ?? system)
   )
 
   useEffect(() => {
-    setScheme(resolveScheme(Appearance.getColorScheme() ?? system))
-    const sub = Appearance.addChangeListener(({ colorScheme }) => {
-      setScheme(resolveScheme(colorScheme))
+    setPreference(getThemePreference())
+    return subscribeThemePreference(() => {
+      setPreference(getThemePreference())
     })
-    return () => sub.remove()
-  }, [system])
+  }, [])
 
-  return scheme
+  useEffect(() => {
+    setSystemScheme(resolveScheme(Appearance.getColorScheme() ?? system))
+    const sub = Appearance.addChangeListener(({ colorScheme: next }) => {
+      setSystemScheme(resolveScheme(next))
+    })
+    return () => sub?.remove?.()
+  }, [system, preference])
+
+  if (preference === 'light' || preference === 'dark') {
+    return preference
+  }
+  return systemScheme
 }
 
 function resolveScheme(value: string | null | undefined): AppColorScheme {

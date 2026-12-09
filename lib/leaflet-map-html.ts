@@ -13,9 +13,9 @@ type LeafletMapHtmlOptions = {
 export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
   const zoom = options.zoom ?? 15
   const dark = options.dark
-  const tileUrl = 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png'
+  const tileUrl = 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'
   const attribution =
-    '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · <a href="https://www.hotosm.org/" target="_blank">HOT</a>'
+    '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a>'
   const leafletCss =
     'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'
   const leafletJs = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'
@@ -48,7 +48,6 @@ export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
 <style>
   :root { color-scheme: only light; }
   html, body, #map { margin: 0; height: 100%; width: 100%; background: ${dark ? '#111111' : '#e5e5e5'}; }
-  .leaflet-tile { image-rendering: -webkit-optimize-contrast; }
   .leaflet-control-attribution {
     font-size: 8px !important;
     line-height: 1.1 !important;
@@ -137,16 +136,31 @@ export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
 <div id="map"></div>
 <script>
   var state = ${initial};
+  function postMessage(payload) {
+    if (!window.ReactNativeWebView || !window.ReactNativeWebView.postMessage) return;
+    window.ReactNativeWebView.postMessage(JSON.stringify(payload));
+  }
+  function postSnapshotError(message) {
+    postMessage({ type: 'map-snapshot-error', message: String(message || 'snapshot failed') });
+  }
+  if (typeof window.L !== 'object') {
+    window.updateFieldMap = function() {};
+    window.recenterFieldMap = function() {};
+    window.invalidateFieldMapSize = function() {};
+    window.captureFieldMap = function() { postSnapshotError('map offline'); };
+  } else {
   var map = L.map('map', {
     zoomControl: false,
     attributionControl: true,
     fadeAnimation: false,
     zoomAnimation: true
   });
+  var isRetina = !!(window.L && L.Browser && L.Browser.retina);
   var tiles = L.tileLayer(${JSON.stringify(tileUrl)}, {
-    maxZoom: 18,
-    maxNativeZoom: 18,
+    maxZoom: isRetina ? 19 : 18,
+    maxNativeZoom: isRetina ? 16 : 17,
     minZoom: 2,
+    detectRetina: true,
     keepBuffer: 4,
     updateWhenIdle: true,
     updateWhenZooming: false,
@@ -193,17 +207,8 @@ export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
   var aimMarker = null;
   var aimDragging = false;
 
-  function postMessage(payload) {
-    if (!window.ReactNativeWebView || !window.ReactNativeWebView.postMessage) return;
-    window.ReactNativeWebView.postMessage(JSON.stringify(payload));
-  }
-
   function postAimDragEnd(lat, lon) {
     postMessage({ type: 'aim-drag-end', lat: lat, lon: lon });
-  }
-
-  function postSnapshotError(message) {
-    postMessage({ type: 'map-snapshot-error', message: String(message || 'snapshot failed') });
   }
 
   function applyHeading(heading) {
@@ -329,6 +334,7 @@ export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
 
   syncMarkers();
   setTimeout(function() { map.invalidateSize({ animate: false, pan: false }); }, 0);
+  }
 </script>
 </body>
 </html>`

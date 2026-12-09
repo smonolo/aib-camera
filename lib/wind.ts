@@ -95,18 +95,27 @@ export async function fetchCurrentWind(
   return softTry(
     'Wind fetch failed',
     async () => {
-      const response = await withTimeout(
-        fetch(url),
-        WIND_TIMEOUT_MS,
-        'wind-timeout'
-      )
-      if (!response.ok) return null
-      const data = (await withTimeout(
-        response.json(),
-        WIND_TIMEOUT_MS,
-        'wind-json-timeout'
-      )) as OpenMeteoCurrentResponse
-      return parseWindResponse(data, lat, lon, Date.now())
+      const controller =
+        typeof AbortController !== 'undefined' ? new AbortController() : null
+      const abortTimer = controller
+        ? setTimeout(() => controller.abort(), WIND_TIMEOUT_MS)
+        : null
+      try {
+        const response = await withTimeout(
+          fetch(url, controller ? { signal: controller.signal } : undefined),
+          WIND_TIMEOUT_MS,
+          'wind-timeout'
+        )
+        if (!response.ok) return null
+        const data = (await withTimeout(
+          response.json(),
+          WIND_TIMEOUT_MS,
+          'wind-json-timeout'
+        )) as OpenMeteoCurrentResponse
+        return parseWindResponse(data, lat, lon, Date.now())
+      } finally {
+        if (abortTimer) clearTimeout(abortTimer)
+      }
     },
     null
   )

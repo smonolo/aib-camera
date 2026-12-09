@@ -102,6 +102,10 @@ export type TranslationKeys = {
     title: string
     general: string
     language: string
+    theme: string
+    themeSystem: string
+    themeLight: string
+    themeDark: string
     dateTime: string
     coordinates: string
     address: string

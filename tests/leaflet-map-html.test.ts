@@ -8,7 +8,7 @@ import {
 } from '@/lib/leaflet-map-html'
 
 describe('buildLeafletMapHtml', () => {
-  it('embeds OpenStreetMap tiles in light mode', () => {
+  it('embeds OpenTopoMap tiles in light mode', () => {
     const html = buildLeafletMapHtml({
       focusLat: 45.5,
       focusLon: 9.2,
@@ -19,7 +19,11 @@ describe('buildLeafletMapHtml', () => {
       aimedTitle: 'Aimed',
       dark: false,
     })
-    expect(html).toContain('tile.openstreetmap.fr/hot')
+    expect(html).toContain('tile.opentopomap.org')
+    expect(html).toContain('maxNativeZoom: isRetina ? 16 : 17')
+    expect(html).toContain('detectRetina: true')
+    expect(html).toContain("typeof window.L !== 'object'")
+    expect(html).not.toContain('-webkit-optimize-contrast')
     expect(html).toContain('leaflet')
     expect(html).not.toContain('leaflet-rotate')
     expect(html).toContain('45.5')
@@ -41,7 +45,7 @@ describe('buildLeafletMapHtml', () => {
     expect(html).not.toContain('html.aib-dark .leaflet-tile-pane')
   })
 
-  it('uses HOT OSM with a dark tile filter in dark mode', () => {
+  it('uses OpenTopoMap with a dark tile filter in dark mode', () => {
     const html = buildLeafletMapHtml({
       focusLat: 45.5,
       focusLon: 9.2,
@@ -52,7 +56,7 @@ describe('buildLeafletMapHtml', () => {
       aimedTitle: 'Aimed',
       dark: true,
     })
-    expect(html).toContain('tile.openstreetmap.fr/hot')
+    expect(html).toContain('tile.opentopomap.org')
     expect(html).toContain('invert(1)')
     expect(html).toContain('aib-dark')
     expect(html).toContain('color-scheme')

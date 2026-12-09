@@ -42,7 +42,11 @@ import {
 import { ensureForegroundLocationPermission } from '@/lib/location'
 import { PHOTO_GRANULAR } from '@/lib/media'
 import { softVoid } from '@/lib/soft'
-import { useAppColors } from '@/lib/theme'
+import {
+  type ThemePreference,
+  useAppColors,
+  useThemePreference,
+} from '@/lib/theme'
 
 type PermissionState = {
   granted: boolean
@@ -69,6 +73,8 @@ export default function SettingsScreen() {
   const { width, height } = useWindowDimensions()
   const landscape = width > height
   const colors = useAppColors()
+  const { preference: themePreference, setPreference: setThemePreference } =
+    useThemePreference()
   const { copy, locale, setLocale } = useI18n()
   const { showError, showSuccess } = useToast()
   const padLeft = screenEdgePad(insets.left, SCREEN_PAD)
@@ -190,6 +196,21 @@ export default function SettingsScreen() {
               void setLocale(value)
             }}
             options={LOCALE_OPTIONS}
+          />
+        </View>
+
+        <FieldLabel color={colors.muted}>{copy.settings.theme}</FieldLabel>
+        <View style={{ marginBottom: 20 }}>
+          <SegmentedControl<ThemePreference>
+            value={themePreference}
+            onChange={value => {
+              void setThemePreference(value)
+            }}
+            options={[
+              { value: 'system', label: copy.settings.themeSystem },
+              { value: 'light', label: copy.settings.themeLight },
+              { value: 'dark', label: copy.settings.themeDark },
+            ]}
           />
         </View>
 

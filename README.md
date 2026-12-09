@@ -27,8 +27,9 @@ Public changelog (markdown-backed on the marketing site): [aib.smnl.dev/camera/c
 - Settings toggles for datetime, coordinates, place, accuracy, altitude, heading, wind
 - Optional current wind (Open-Meteo) on the Camera/Map stamp for the effective point (Me or Aimed); cached; omitted offline; never blocks the shutter
 - UI language: Italian (default) or English, switchable in Settings (stored on device)
+- App theme: System (default, synced with OS), Light, or Dark, switchable in Settings (stored on device)
 - Locality-first place labels + persistent geocode cache for offline reuse
-- **Map tab:** taller live map of the effective point (Me or Aimed) with the same live stamp overlay as Camera; **Copy** stamp info, **Maps**, and **Save as photo** (map + pins + stamped coords into the in-app gallery / capture log, same path as Camera). **iOS and Android** use Leaflet + OpenStreetMap HOT in a WebView (no Google Maps SDK / API key / billing); returning to the tab calls Leaflet `invalidateSize` so tiles redraw if the WebView went stale. Aimed red pin is draggable — drop updates locked coords and distance from your GPS
+- **Map tab:** taller live map of the effective point (Me or Aimed) with the same live stamp overlay as Camera; **Copy** stamp info, **Maps**, and **Save as photo** (map + pins + stamped coords into the in-app gallery / capture log, same path as Camera). **iOS and Android** use Leaflet + OpenTopoMap in a WebView (no Google Maps SDK / API key / billing); returning to the tab calls Leaflet `invalidateSize` so tiles redraw if the WebView went stale. Aimed red pin is draggable — drop updates locked coords and distance from your GPS
 - In-app gallery (source of truth, 3-column day grid in portrait / 5 in landscape; newest day first, newest→oldest within each day) + optional Photos album «AIB Camera»; open a photo for the **viewer** (swipe or bottom filmstrip, share/delete current)
 - Recent-capture thumbnail left of the shutter (opens the viewer). On the right: zoom button (opens zoom menu).
 - Deleting from the app also removes the copy in Photos when available; capture log stays
@@ -124,7 +125,7 @@ Before uploading binaries:
 
 1. Host [PRIVACY.md](./PRIVACY.md) at `extra.privacyPolicyUrl` and [TERMS.md](./TERMS.md) at `extra.termsOfUseUrl`; paste the privacy URL into App Store Connect / Play Console as required.
 2. Prepare store screenshots (iPhone 6.9″ required; iPad not required — `supportsTablet: false`). Play also needs a 512×512 icon and 1024×500 feature graphic.
-3. Answer App Privacy / Data safety honestly: location and photos processed **on device**; no developer-operated collection/tracking. Map tiles may load from OpenStreetMap (HOT) via Leaflet when the Map tab is open — no Google Maps API key. Mention on-device EXIF and capture-log IDs if asked about identifiers. If Apple asks whether the app is for a specific organization or set of people: **no** — it is for the general public (see Privacy / Terms / site).
+3. Answer App Privacy / Data safety honestly: location and photos processed **on device**; no developer-operated collection/tracking. Map tiles may load from OpenTopoMap via Leaflet when the Map tab is open — no Google Maps API key. Mention on-device EXIF and capture-log IDs if asked about identifiers. If Apple asks whether the app is for a specific organization or set of people: **no** — it is for the general public (see Privacy / Terms / site).
 4. Increment `version` for user-visible releases; increment `ios.buildNumber` for every App Store binary (and `android.versionCode` when shipping Play).
 5. Run `npm run typecheck`, `npm test`, `npx expo-doctor`, and `npm run smoke-checklist` on a physical device.
 

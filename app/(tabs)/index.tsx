@@ -287,7 +287,9 @@ function CameraExperience() {
     try {
       const snap = await resolveCaptureGeo()
       const stampSettings = cloneStampSettings(settings)
-      const photo = await takePictureWithFallback(cameraRef.current)
+      const camera = cameraRef.current
+      if (!camera) return
+      const photo = await takePictureWithFallback(camera)
 
       if (!photo?.uri) throw new Error(copy.camera.captureFailed)
 

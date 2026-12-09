@@ -13,7 +13,7 @@ This policy describes how the app handles data on your device.
 - **Camera** is required to take photos.
 - **Location** is optional and used to stamp coordinates, altitude, heading, wind (when available), and place on the photo, to show the same fields on the **Map** tab, and to write matching GPS fields into JPEG EXIF when possible. You may also lock an **aimed point** (your GPS + compass heading + a distance you enter); those estimated coordinates can be stamped or shown on the map instead of your own position until you clear them.
 - **Photos library** access is optional (requested early after Camera, like Location) and used to save stamped photos to an album named «AIB Camera», and to remove those copies when you delete items in the app.
-- Network is used for **optional reverse geocoding** (turning GPS into a place label) when a connection is available, **optional current wind** for the effective stamp point (Open-Meteo; speed and direction; cached on device), and for **map tiles** when you open the Map tab (OpenStreetMap HOT via Leaflet on iOS and Android — not Google Maps). Nearby place labels and wind samples may be cached on device for offline reuse. Map tiles are not cached by the developer and are not required to copy coordinates or open a maps link. Saving a map as a photo captures the on-screen map (including any pins) and stamps it on device like a camera shot. Wind is omitted from the stamp when offline or unavailable; capture never waits on a wind request.
+- Network is used for **optional reverse geocoding** (turning GPS into a place label) when a connection is available, **optional current wind** for the effective stamp point (Open-Meteo; speed and direction; cached on device), and for **map tiles** when you open the Map tab (OpenTopoMap via Leaflet on iOS and Android — not Google Maps). Nearby place labels and wind samples may be cached on device for offline reuse. Map tiles are not cached by the developer and are not required to copy coordinates or open a maps link. Saving a map as a photo captures the on-screen map (including any pins) and stamps it on device like a camera shot. Wind is omitted from the stamp when offline or unavailable; capture never waits on a wind request.
 
 ## Data the app processes
 
@@ -28,8 +28,8 @@ This policy describes how the app handles data on your device.
 | Capture ID (UUID)                            | On device (capture log); EXIF `ImageUniqueID` / `UserComment` JSON on photos | Identify which captures were taken with this app              |
 | Install ID (UUID)                            | On device (local storage); Settings (tap to copy); CSV                       | Correlate capture-log exports from one install                |
 | Custom stamp text you type                   | On device (settings); may appear in EXIF description / comment               | Optional notes on the photo                                   |
-| App settings                                 | On device (local storage)                                                    | Remember stamp preferences and UI language                    |
-| Map view (optional)                          | Device only; OpenStreetMap HOT tiles via Leaflet when online                 | Show the effective point; copy coords; save map photo locally |
+| App settings                                 | On device (local storage)                                                    | Remember stamp preferences, theme, and UI language            |
+| Map view (optional)                          | Device only; OpenTopoMap tiles via Leaflet when online                       | Show the effective point; copy coords; save map photo locally |
 
 ### Capture log
 

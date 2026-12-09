@@ -12,7 +12,7 @@ import { Image } from 'react-native'
 
 import { STAMP_FONT_ASSET } from './fonts'
 import { t } from './i18n'
-import { capturesDirectory } from './persist-photo'
+import { capturesDirectory, uniqueCaptureFilename } from './persist-photo'
 import {
   stampLayoutMetrics,
   stampReferenceSize,
@@ -107,14 +107,18 @@ function drawStampBox({
 
   if (bgAlpha > 0) {
     const bgPaint = Skia.Paint()
-    bgPaint.setColor(Skia.Color(backgroundColor))
-    if (bgAlpha < 1) bgPaint.setAlphaf(bgAlpha)
-    const rr = Skia.RRectXY(
-      Skia.XYWHRect(originX, originY, blockWidth, blockHeight),
-      Math.round(14 * scale),
-      Math.round(14 * scale)
-    )
-    canvas.drawRRect(rr, bgPaint)
+    try {
+      bgPaint.setColor(Skia.Color(backgroundColor))
+      if (bgAlpha < 1) bgPaint.setAlphaf(bgAlpha)
+      const rr = Skia.RRectXY(
+        Skia.XYWHRect(originX, originY, blockWidth, blockHeight),
+        Math.round(14 * scale),
+        Math.round(14 * scale)
+      )
+      canvas.drawRRect(rr, bgPaint)
+    } finally {
+      disposeSkia(bgPaint)
+    }
   }
 
   wrappedLines.forEach((line, index) => {
@@ -174,44 +178,50 @@ async function paintStampOnCanvas(
   const shadowPaint = Skia.Paint()
   shadowPaint.setColor(Skia.Color(options?.shadowColor ?? 'rgba(0,0,0,0.85)'))
 
-  const boxArgs = {
-    canvas,
-    font,
-    originX: edgePad,
-    blockWidth,
-    boxPadX,
-    boxPadY,
-    fontSize,
-    lineGap,
-    scale,
-    bgAlpha,
-    backgroundColor,
-    textPaint,
-    shadowPaint,
-  }
-
-  drawStampBox({
-    ...boxArgs,
-    lines: content.infoLines,
-    originY: edgePad,
-  })
-
-  if (content.customLines.length > 0) {
-    const textMaxWidth = Math.max(1, blockWidth - boxPadX * 2)
-    const measure = (value: string) => font.measureText(value).width
-    const wrappedCustom = content.customLines.flatMap(line =>
-      wrapTextToWidth(line, textMaxWidth, measure)
-    )
-    const customTextHeight =
-      wrappedCustom.length * fontSize +
-      Math.max(0, wrappedCustom.length - 1) * lineGap
-    const customBlockHeight = customTextHeight + boxPadY * 2
+  try {
+    const boxArgs = {
+      canvas,
+      font,
+      originX: edgePad,
+      blockWidth,
+      boxPadX,
+      boxPadY,
+      fontSize,
+      lineGap,
+      scale,
+      bgAlpha,
+      backgroundColor,
+      textPaint,
+      shadowPaint,
+    }
 
     drawStampBox({
       ...boxArgs,
-      lines: content.customLines,
-      originY: height - edgePad - customBlockHeight,
+      lines: content.infoLines,
+      originY: edgePad,
     })
+
+    if (content.customLines.length > 0) {
+      const textMaxWidth = Math.max(1, blockWidth - boxPadX * 2)
+      const measure = (value: string) => font.measureText(value).width
+      const wrappedCustom = content.customLines.flatMap(line =>
+        wrapTextToWidth(line, textMaxWidth, measure)
+      )
+      const customTextHeight =
+        wrappedCustom.length * fontSize +
+        Math.max(0, wrappedCustom.length - 1) * lineGap
+      const customBlockHeight = customTextHeight + boxPadY * 2
+
+      drawStampBox({
+        ...boxArgs,
+        lines: content.customLines,
+        originY: height - edgePad - customBlockHeight,
+      })
+    }
+  } finally {
+    disposeSkia(shadowPaint)
+    disposeSkia(textPaint)
+    disposeSkia(font)
   }
 }
 
@@ -267,8 +277,7 @@ export async function compositeStampOntoPhoto(
       throw new Error(t().composite.surfaceFailed)
     }
 
-    const filename = `aib-${Date.now()}.jpg`
-    const outFile = new File(capturesDirectory(), filename)
+    const outFile = new File(capturesDirectory(), uniqueCaptureFilename())
     outFile.create({ overwrite: true })
     await outFile.write(encoded)
     if (!outFile.exists) {

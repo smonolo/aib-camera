@@ -24,7 +24,7 @@ import * as Haptics from '@/lib/haptics'
 import { useI18n } from '@/lib/i18n/locale-context'
 import { TAB_BAR, tabBarBottomOffset, tabBarHorizontalPad } from '@/lib/layout'
 import { useTabBlurTarget } from '@/lib/tab-blur'
-import { radii } from '@/lib/theme'
+import { radii, useAppColorScheme } from '@/lib/theme'
 
 type TabDef = {
   name: string
@@ -90,6 +90,8 @@ export function AppTabBar() {
   const pathname = usePathname()
   const blurTargetRef = useTabBlurTarget()
   const { copy } = useI18n()
+  const scheme = useAppColorScheme()
+  const isDark = scheme === 'dark'
 
   const tabs: TabDef[] = useMemo(
     () => [
@@ -194,11 +196,12 @@ export function AppTabBar() {
   }))
 
   const barWidth = TAB_BAR.padding * 2 + TAB_BAR.itemWidth * tabs.length
-  const wash = 'rgba(0,0,0,0.42)'
-  const barBorder = 'rgba(255,255,255,0.16)'
-  const selectorFill = 'rgba(255,255,255,0.18)'
-  const iconFocused = '#FFFFFF'
-  const iconMuted = 'rgba(255,255,255,0.55)'
+  const wash = isDark ? 'rgba(0,0,0,0.42)' : 'rgba(255,255,255,0.62)'
+  const fallbackBg = isDark ? 'rgba(0,0,0,0.82)' : 'rgba(255,255,255,0.92)'
+  const barBorder = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.10)'
+  const selectorFill = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.08)'
+  const iconFocused = isDark ? '#FFFFFF' : '#171717'
+  const iconMuted = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(23,23,23,0.55)'
   const androidApi =
     typeof Platform.Version === 'number'
       ? Platform.Version
@@ -209,10 +212,10 @@ export function AppTabBar() {
   const useBlurTarget = blurTargetRef != null && androidBlurOk
   const barShadow = {
     shadowColor: '#000000',
-    shadowOpacity: 0.28,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 12,
+    shadowOpacity: isDark ? 0.28 : 0.14,
+    shadowRadius: isDark ? 22 : 18,
+    shadowOffset: { width: 0, height: isDark ? 8 : 6 },
+    elevation: isDark ? 12 : 8,
   }
 
   return (
@@ -253,7 +256,7 @@ export function AppTabBar() {
             {androidBlurOk ? (
               <BlurView
                 intensity={52}
-                tint="dark"
+                tint={isDark ? 'dark' : 'light'}
                 {...(useBlurTarget
                   ? {
                       blurTarget: blurTargetRef,
@@ -273,7 +276,7 @@ export function AppTabBar() {
               style={[
                 StyleSheet.absoluteFill,
                 {
-                  backgroundColor: androidBlurOk ? wash : 'rgba(0,0,0,0.82)',
+                  backgroundColor: androidBlurOk ? wash : fallbackBg,
                 },
               ]}
             />

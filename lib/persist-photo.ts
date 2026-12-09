@@ -35,6 +35,10 @@ async function copyIntoCaptures(
   }
 }
 
+export function uniqueCaptureFilename(): string {
+  return `aib-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`
+}
+
 export async function persistRawPhoto(photoUri: string): Promise<string> {
-  return copyIntoCaptures(photoUri, `aib-${Date.now()}.jpg`)
+  return copyIntoCaptures(photoUri, uniqueCaptureFilename())
 }

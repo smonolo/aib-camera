@@ -83,7 +83,7 @@ describe('persistRawPhoto', () => {
     expect(mockArrayBuffer).toHaveBeenCalled()
     expect(mockCreate).toHaveBeenCalledWith({ overwrite: true })
     expect(mockWrite).toHaveBeenCalled()
-    expect(uri).toContain('aib-1700000000000.jpg')
+    expect(uri).toMatch(/aib-1700000000000-[a-z0-9]+\.jpg$/)
   })
 
   it('throws when copy fails instead of returning a temp URI', async () => {
