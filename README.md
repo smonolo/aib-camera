@@ -79,7 +79,7 @@ npm run smoke-checklist   # prints the device QA checklist
 - The capture log is append-only locally and is not cleared when photos are deleted from the gallery; CSV export is offline via the system share sheet and includes the install ID.
 - Settings: choose **Language** (Italiano / English; default Italian); tap **Version** or **Install ID** to copy the value; stamp configuration opens from Camera or Map (full-height `AppSheet`, not the Settings tab).
 - Screen stays awake on the camera tab.
-- Camera preview sits in black chrome (portrait: between top chrome and shutter, grows to fill leftover height; landscape: between side rails, fills leftover height). Live and burned-in stamps scale from the short frame side so they match. Zoom chips show live magnification above 2× like the system Camera. Rotation uses `orientation: default` (rebuild native binary after changing it). Floating tab bar respects the full Android system nav inset; iOS may sit slightly into the home-indicator area.
+- Camera preview sits in black chrome (portrait: between top chrome and shutter, grows to fill leftover height; landscape: between side rails, fills leftover height). Live and burned-in stamps scale from the short frame side so they match. Zoom chips show live magnification above 2× like the system Camera. Rotation uses `orientation: default` (rebuild native binary after changing it). Navigation bar uses native Liquid Glass (`NativeTabs` + Solar template PNGs) on iOS and a non-floating docked bottom bar with a pill active indicator on Android, with matching bottom spacing on both platforms.
 
 ## Device compatibility & fallbacks
 

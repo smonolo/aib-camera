@@ -1,19 +1,15 @@
 import { Platform } from 'react-native'
 
 export const TAB_BAR = {
-  height: 58,
-  itemWidth: 70,
-  padding: 4,
-  minBottomGap: 4,
-  landscapeMinBottomGap: 12,
-  iosSafeInsetTrim: 14,
-  landscapeSafeInsetTrim: 0,
-  contentGap: 10,
-  controlsGap: 24,
-  iconSize: 28,
+  height: 54,
+  landscapeHeight: 44,
+  pillWidth: 64,
+  pillHeight: 34,
+  minBottomPad: 4,
+  iconSize: 24,
+  contentGap: 16,
+  controlsGap: 14,
 } as const
-
-export const TAB_BAR_CLEARANCE = TAB_BAR.height + TAB_BAR.contentGap
 export const SCREEN_PAD = 20
 export const SCREEN_PAD_NARROW = 16
 export const SCREEN_HEADER_TOP_GAP = 16
@@ -71,34 +67,16 @@ export const CAMERA = {
   landscapeBottomGap: 8,
 } as const
 
-export function tabBarBottomOffset(
-  safeBottom: number,
-  options?: { landscape?: boolean }
-): number {
-  const iosTrim = options?.landscape
-    ? TAB_BAR.landscapeSafeInsetTrim
-    : TAB_BAR.iosSafeInsetTrim
-  const trim = Platform.OS === 'ios' ? iosTrim : 0
-  const minGap = options?.landscape
-    ? TAB_BAR.landscapeMinBottomGap
-    : TAB_BAR.minBottomGap
-  return Math.max(safeBottom - trim, minGap)
+function tabBarBaseInset(safeBottom: number): number {
+  if (Platform.OS !== 'ios') return 0
+  return Math.max(0, safeBottom)
 }
 
 export function tabScrollBottomPad(
   safeBottom: number,
-  options?: { landscape?: boolean }
+  _options?: { landscape?: boolean }
 ): number {
-  return tabBarBottomOffset(safeBottom, options) + TAB_BAR_CLEARANCE
-}
-
-export function tabBarHorizontalPad(
-  safeLeft: number,
-  safeRight: number,
-  options?: { landscape?: boolean }
-): number {
-  const base = options?.landscape ? SCREEN_PAD : SCREEN_PAD_NARROW
-  return Math.max(safeLeft, safeRight, base)
+  return tabBarBaseInset(safeBottom) + TAB_BAR.contentGap
 }
 
 export function screenEdgePad(safeInset: number, base: number): number {
@@ -107,13 +85,9 @@ export function screenEdgePad(safeInset: number, base: number): number {
 
 export function cameraBottomChrome(
   safeBottom: number,
-  options?: { landscape?: boolean }
+  _options?: { landscape?: boolean }
 ): number {
-  return (
-    tabBarBottomOffset(safeBottom, options) +
-    TAB_BAR.height +
-    TAB_BAR.controlsGap
-  )
+  return tabBarBaseInset(safeBottom) + TAB_BAR.controlsGap
 }
 
 export function cameraControlsBlockHeight(): number {
@@ -170,11 +144,7 @@ export function cameraLandscapeTopBandMin(topSafe: number): number {
 }
 
 export function cameraLandscapeBottomBandMin(bottomSafe: number): number {
-  return (
-    tabBarBottomOffset(bottomSafe, { landscape: true }) +
-    TAB_BAR.height +
-    CAMERA.landscapeBottomGap
-  )
+  return tabBarBaseInset(bottomSafe) + CAMERA.landscapeBottomGap
 }
 
 function emptyLetterbox(): CameraLetterboxLayout {
