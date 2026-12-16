@@ -25,6 +25,7 @@ async function ensureMediaLibraryPermission(
     async () => {
       const current = await getPermissionsAsync(writeOnly, [...PHOTO_GRANULAR])
       if (current.granted) return true
+      if (current.canAskAgain === false) return false
       const requested = await requestPermissionsAsync(writeOnly, [
         ...PHOTO_GRANULAR,
       ])

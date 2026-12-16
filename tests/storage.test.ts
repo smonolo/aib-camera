@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
   addCapture,
   appendAuditLogEntry,
+  clearStorageFilesForTests,
   findNearestGeocodeCache,
   getCapture,
   getLatestCapture,
@@ -42,6 +43,7 @@ function capture(overrides: Partial<CaptureRecord> = {}): CaptureRecord {
 
 beforeEach(async () => {
   resetStorageCaches()
+  clearStorageFilesForTests()
   await AsyncStorage.clear()
 })
 
@@ -100,6 +102,7 @@ describe('captures', () => {
 
     const loaded = await getCapture('legacy')
     expect(loaded?.mediaLibraryAssetId).toBeNull()
+    expect(await AsyncStorage.getItem('aib-camera.captures.v1')).toBeNull()
   })
 
   it('filters out legacy video records when loading captures', async () => {

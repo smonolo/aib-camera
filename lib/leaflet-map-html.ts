@@ -6,13 +6,11 @@ type LeafletMapHtmlOptions = {
   heading: number | null
   isAimedTarget: boolean
   aimedTitle: string
-  dark: boolean
   zoom?: number
 }
 
 export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
   const zoom = options.zoom ?? 15
-  const dark = options.dark
   const tileUrl = 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'
   const attribution =
     '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a>'
@@ -33,11 +31,8 @@ export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
     zoom,
   })
 
-  const darkFilter =
-    'invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9)'
-
   return `<!DOCTYPE html>
-<html${dark ? ' class="aib-dark"' : ''}>
+<html>
 <head>
 <meta charset="utf-8" />
 <meta name="color-scheme" content="only light" />
@@ -47,7 +42,7 @@ export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
 <script src="${html2canvasJs}"></script>
 <style>
   :root { color-scheme: only light; }
-  html, body, #map { margin: 0; height: 100%; width: 100%; background: ${dark ? '#111111' : '#e5e5e5'}; }
+  html, body, #map { margin: 0; height: 100%; width: 100%; background: #e5e5e5; }
   .leaflet-control-attribution {
     font-size: 8px !important;
     line-height: 1.1 !important;
@@ -62,18 +57,6 @@ export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
     text-overflow: ellipsis;
   }
   .leaflet-control-attribution a { color: inherit !important; }
-  ${
-    dark
-      ? `html.aib-dark .leaflet-tile-pane {
-    filter: ${darkFilter};
-    -webkit-filter: ${darkFilter};
-  }
-  html.aib-dark .leaflet-control-attribution {
-    filter: ${darkFilter};
-    -webkit-filter: ${darkFilter};
-  }`
-      : ''
-  }
   .user-puck {
     width: 36px;
     height: 36px;
@@ -179,16 +162,6 @@ export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
   });
   tiles.addTo(map);
   map.setView([state.focusLat, state.focusLon], state.zoom);
-  var isDark = ${dark ? 'true' : 'false'};
-  var darkFilterCss = ${dark ? JSON.stringify(darkFilter) : '""'};
-
-  if (isDark) {
-    var tilePane = map.getPane('tilePane');
-    if (tilePane) {
-      tilePane.style.filter = darkFilterCss;
-      tilePane.style.webkitFilter = darkFilterCss;
-    }
-  }
 
   var userIcon = L.divIcon({
     className: 'aib-div-icon',
@@ -291,28 +264,11 @@ export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
     map.invalidateSize({ animate: false, pan: false });
   };
 
-  function restoreCaptureTheme() {
-    if (isDark) {
-      document.documentElement.classList.add('aib-dark');
-      var tilePane = map.getPane('tilePane');
-      if (tilePane) {
-        tilePane.style.filter = darkFilterCss;
-        tilePane.style.webkitFilter = darkFilterCss;
-      }
-    }
-  }
-
   window.captureFieldMap = function() {
     var el = document.getElementById('map');
     if (!el || typeof window.html2canvas !== 'function') {
       postSnapshotError('snapshot unavailable');
       return;
-    }
-    document.documentElement.classList.remove('aib-dark');
-    var tilePane = map.getPane('tilePane');
-    if (tilePane) {
-      tilePane.style.filter = 'none';
-      tilePane.style.webkitFilter = 'none';
     }
     window.html2canvas(el, {
       useCORS: true,
@@ -321,13 +277,11 @@ export function buildLeafletMapHtml(options: LeafletMapHtmlOptions): string {
       logging: false,
       scale: Math.min(2, window.devicePixelRatio || 2)
     }).then(function(canvas) {
-      restoreCaptureTheme();
       postMessage({
         type: 'map-snapshot',
         dataUrl: canvas.toDataURL('image/jpeg', 0.92)
       });
     }).catch(function(error) {
-      restoreCaptureTheme();
       postSnapshotError(error && error.message ? error.message : error);
     });
   };

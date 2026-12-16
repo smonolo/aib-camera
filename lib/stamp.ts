@@ -417,21 +417,11 @@ export function stampFontPx(settings: StampSettings): number {
 
 export const MAP_STAMP_SCALE = 0.72
 
-export const MAP_STAMP_SAVE_APPEARANCE = {
+export const MAP_STAMP_APPEARANCE = {
   textColor: '#000000',
   backgroundColor: '#FFFFFF',
   shadowColor: 'rgba(255,255,255,0.9)',
 } as const
-
-export function mapStampLiveAppearance(scheme: 'light' | 'dark'): {
-  textColor: string
-  backgroundColor: string
-} {
-  if (scheme === 'dark') {
-    return { textColor: '#FFFFFF', backgroundColor: '#000000' }
-  }
-  return { textColor: '#000000', backgroundColor: '#FFFFFF' }
-}
 
 export function stampReferenceSize(width: number, height: number): number {
   return Math.max(1, Math.min(width, height))

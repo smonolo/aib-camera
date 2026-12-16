@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { File, Paths } from 'expo-file-system'
 
 import { haversineMeters } from './geo-math'
 import { resetInstallIdCache } from './install-id'
@@ -13,7 +14,9 @@ import {
 
 const SETTINGS_KEY = 'aib-camera.settings.v1'
 const CAPTURES_KEY = 'aib-camera.captures.v1'
+const CAPTURES_FILE = 'aib-captures.v1.json'
 const AUDIT_LOG_KEY = 'aib-camera.audit-log.v1'
+const AUDIT_LOG_FILE = 'aib-audit-log.v1.json'
 const GEOCODE_CACHE_KEY = 'aib-camera.geocode-cache.v1'
 const GEOCODE_CACHE_MAX = 80
 const WIND_CACHE_KEY = 'aib-camera.wind-cache.v1'
@@ -48,6 +51,17 @@ export function resetStorageCaches(): void {
   geocodeCacheMemory = null
   windCacheMemory = null
   resetInstallIdCache()
+}
+
+export function clearStorageFilesForTests(): void {
+  for (const filename of [CAPTURES_FILE, AUDIT_LOG_FILE]) {
+    const file = documentJsonFile(filename)
+    try {
+      if (file?.exists && typeof file.delete === 'function') {
+        file.delete()
+      }
+    } catch {}
+  }
 }
 
 function sortByTakenAtDesc<T extends { id?: string; takenAt: string }>(
@@ -147,10 +161,78 @@ export async function saveStampSettings(
   }
 }
 
+function documentJsonFile(filename: string): File | null {
+  try {
+    if (!Paths?.document) return null
+    return new File(Paths.document, filename)
+  } catch {
+    return null
+  }
+}
+
+async function writeDocumentJson(
+  filename: string,
+  json: string
+): Promise<boolean> {
+  const file = documentJsonFile(filename)
+  if (!file || typeof file.write !== 'function') return false
+  try {
+    if (typeof file.create === 'function') {
+      file.create({ overwrite: true })
+    }
+    await file.write(json)
+    return Boolean(file.exists)
+  } catch {
+    return false
+  }
+}
+
+async function readPersistentJsonArray(
+  filename: string,
+  legacyKey: string
+): Promise<unknown[] | null> {
+  const file = documentJsonFile(filename)
+  if (file && file.exists && typeof file.text === 'function') {
+    try {
+      const raw = await file.text()
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown
+        if (Array.isArray(parsed)) return parsed
+      }
+    } catch {}
+  }
+
+  const legacy = await readJsonArray(legacyKey)
+  if (legacy != null) {
+    const migrated = await writeDocumentJson(filename, JSON.stringify(legacy))
+    if (migrated) {
+      void AsyncStorage.removeItem(legacyKey).catch(() => {})
+    }
+  }
+  return legacy
+}
+
+async function writePersistentJsonArray(
+  filename: string,
+  legacyKey: string,
+  items: unknown[],
+  label: string
+): Promise<void> {
+  const json = JSON.stringify(items)
+  if (await writeDocumentJson(filename, json)) {
+    return
+  }
+  try {
+    await AsyncStorage.setItem(legacyKey, json)
+  } catch (error) {
+    warn(label, error)
+  }
+}
+
 export async function loadCaptures(): Promise<CaptureRecord[]> {
   if (capturesCache) return capturesCache
 
-  const parsed = await readJsonArray(CAPTURES_KEY)
+  const parsed = await readPersistentJsonArray(CAPTURES_FILE, CAPTURES_KEY)
   capturesCache =
     parsed == null
       ? []
@@ -169,11 +251,12 @@ export async function loadCaptures(): Promise<CaptureRecord[]> {
 
 async function saveCaptures(captures: CaptureRecord[]): Promise<void> {
   capturesCache = sortByTakenAtDesc(captures)
-  try {
-    await AsyncStorage.setItem(CAPTURES_KEY, JSON.stringify(capturesCache))
-  } catch (error) {
-    warn('Captures save failed', error)
-  }
+  await writePersistentJsonArray(
+    CAPTURES_FILE,
+    CAPTURES_KEY,
+    capturesCache,
+    'Captures save failed'
+  )
 }
 
 export async function addCapture(
@@ -226,7 +309,7 @@ export async function getLatestCapture(): Promise<CaptureRecord | null> {
 export async function loadAuditLog(): Promise<AuditLogEntry[]> {
   if (auditLogCache) return auditLogCache
 
-  const parsed = await readJsonArray(AUDIT_LOG_KEY)
+  const parsed = await readPersistentJsonArray(AUDIT_LOG_FILE, AUDIT_LOG_KEY)
   auditLogCache =
     parsed == null
       ? []
@@ -240,11 +323,12 @@ export async function loadAuditLog(): Promise<AuditLogEntry[]> {
 
 async function saveAuditLog(entries: AuditLogEntry[]): Promise<void> {
   auditLogCache = sortByTakenAtDesc(entries)
-  try {
-    await AsyncStorage.setItem(AUDIT_LOG_KEY, JSON.stringify(auditLogCache))
-  } catch (error) {
-    warn('Audit log save failed', error)
-  }
+  await writePersistentJsonArray(
+    AUDIT_LOG_FILE,
+    AUDIT_LOG_KEY,
+    auditLogCache,
+    'Audit log save failed'
+  )
 }
 
 export async function appendAuditLogEntry(

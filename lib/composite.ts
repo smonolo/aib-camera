@@ -238,6 +238,24 @@ function disposeSkia(resource: unknown): void {
   }
 }
 
+const MAX_COMPOSITE_EDGE = 3840
+
+export function compositeOutputSize(
+  width: number,
+  height: number,
+  maxEdge = MAX_COMPOSITE_EDGE
+): { width: number; height: number } {
+  const safeW = Math.max(1, Math.round(width))
+  const safeH = Math.max(1, Math.round(height))
+  const longest = Math.max(safeW, safeH)
+  if (longest <= maxEdge) return { width: safeW, height: safeH }
+  const ratio = maxEdge / longest
+  return {
+    width: Math.max(1, Math.round(safeW * ratio)),
+    height: Math.max(1, Math.round(safeH * ratio)),
+  }
+}
+
 export async function compositeStampOntoPhoto(
   photoUri: string,
   content: StampBurnInContent,
@@ -260,15 +278,32 @@ export async function compositeStampOntoPhoto(
       throw new Error(t().composite.loadFailed)
     }
 
-    const width = image.width()
-    const height = image.height()
-    surface = Skia.Surface.MakeOffscreen(width, height)
+    const srcWidth = image.width()
+    const srcHeight = image.height()
+    const { width, height } = compositeOutputSize(srcWidth, srcHeight)
+    surface =
+      Skia.Surface.MakeOffscreen(width, height) ??
+      Skia.Surface.Make(width, height)
     if (!surface) {
       throw new Error(t().composite.surfaceFailed)
     }
 
     const canvas = surface.getCanvas()
-    canvas.drawImage(image, 0, 0)
+    if (width === srcWidth && height === srcHeight) {
+      canvas.drawImage(image, 0, 0)
+    } else {
+      const imagePaint = Skia.Paint()
+      try {
+        canvas.drawImageRect(
+          image,
+          Skia.XYWHRect(0, 0, srcWidth, srcHeight),
+          Skia.XYWHRect(0, 0, width, height),
+          imagePaint
+        )
+      } finally {
+        disposeSkia(imagePaint)
+      }
+    }
     await paintStampOnCanvas(canvas, width, height, content, settings, options)
 
     snapshot = surface.makeImageSnapshot()

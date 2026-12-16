@@ -11,6 +11,7 @@ jest.mock('@/lib/exif', () => ({
 jest.mock('@/lib/media', () => ({
   saveToAibAlbum: jest.fn(),
   deleteMediaLibraryAssets: jest.fn(async () => undefined),
+  deleteLocalPhotoFiles: jest.fn(async () => undefined),
 }))
 jest.mock('@/lib/persist-photo', () => ({
   persistRawPhoto: jest.fn(),
@@ -68,7 +69,11 @@ jest.mock('@/lib/wind', () => ({
 import { finalizeCapture, resolveCaptureGeo } from '@/lib/capture'
 import { compositeStampOntoPhoto } from '@/lib/composite'
 import { writeCaptureExif } from '@/lib/exif'
-import { deleteMediaLibraryAssets, saveToAibAlbum } from '@/lib/media'
+import {
+  deleteLocalPhotoFiles,
+  deleteMediaLibraryAssets,
+  saveToAibAlbum,
+} from '@/lib/media'
 import { persistRawPhoto } from '@/lib/persist-photo'
 import { recordCapture, setCaptureMediaAssetId } from '@/lib/storage'
 import {
@@ -269,6 +274,9 @@ describe('finalizeCapture', () => {
       })
     )
     expect(saveToAibAlbum).toHaveBeenCalledWith('file:///captures/stamped.jpg')
+    expect(deleteLocalPhotoFiles).toHaveBeenCalledWith([
+      'file:///tmp/camera.jpg',
+    ])
     expect(setCaptureMediaAssetId).toHaveBeenCalledWith(captureId, 'asset-1')
     expect(record).toMatchObject({
       id: captureId,

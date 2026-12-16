@@ -2,7 +2,7 @@ import * as Haptics from '@/lib/haptics'
 import * as Linking from 'expo-linking'
 import { router } from 'expo-router'
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import { Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AimHeaderButton, AimModeControl } from '@/components/AimTargetControls'
@@ -34,12 +34,11 @@ import { useStampSettings } from '@/lib/settings-context'
 import { softVoid } from '@/lib/soft'
 import {
   buildLocationInfoText,
-  MAP_STAMP_SAVE_APPEARANCE,
+  MAP_STAMP_APPEARANCE,
   MAP_STAMP_SCALE,
-  mapStampLiveAppearance,
   stampReferenceSize,
 } from '@/lib/stamp'
-import { radii, useAppColorScheme, useAppColors } from '@/lib/theme'
+import { radii, useAppColors } from '@/lib/theme'
 import { useLiveGeoSnapshot } from '@/lib/use-live-geo'
 import { useWindForGeo } from '@/lib/wind'
 
@@ -48,7 +47,6 @@ export default function MapScreen() {
   const { width, height } = useWindowDimensions()
   const landscape = width > height
   const colors = useAppColors()
-  const scheme = useAppColorScheme()
   const { copy } = useI18n()
   const { settings } = useStampSettings()
   const { showError, showSuccess } = useToast()
@@ -67,14 +65,10 @@ export default function MapScreen() {
     insets.right,
     landscape ? SCREEN_PAD : SCREEN_PAD_NARROW
   )
-  const mapWidth = Math.max(1, width - padLeft - padRight)
-  const mapHeight = landscape
-    ? Math.round(
-        Math.max(260, height - insets.top - SCREEN_HEADER_TOP_GAP - 180)
-      )
-    : Math.round(
-        Math.max(380, Math.min(height * 0.5, height - insets.top - 230))
-      )
+  const [mapSize, setMapSize] = useState({
+    width: Math.max(1, width - padLeft - padRight),
+    height: 1,
+  })
 
   const focusLat = geo.lat
   const focusLon = geo.lon
@@ -142,9 +136,9 @@ export default function MapScreen() {
       await finalizeCapture(photoUri, snap, settings, {
         minScale: 0,
         referenceMultiplier: MAP_STAMP_SCALE,
-        textColor: MAP_STAMP_SAVE_APPEARANCE.textColor,
-        backgroundColor: MAP_STAMP_SAVE_APPEARANCE.backgroundColor,
-        shadowColor: MAP_STAMP_SAVE_APPEARANCE.shadowColor,
+        textColor: MAP_STAMP_APPEARANCE.textColor,
+        backgroundColor: MAP_STAMP_APPEARANCE.backgroundColor,
+        shadowColor: MAP_STAMP_APPEARANCE.shadowColor,
       })
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       showSuccess(copy.map.savedPhoto)
@@ -204,23 +198,33 @@ export default function MapScreen() {
         </View>
       </View>
 
-      <ScrollView
+      <View
         className="flex-1"
-        contentContainerStyle={{
+        style={{
           paddingBottom: tabScrollBottomPad(insets.bottom, { landscape }),
           paddingLeft: padLeft,
           paddingRight: padRight,
-          gap: 16,
+          gap: landscape ? 12 : 16,
         }}
       >
         {sticky != null ? <AimModeControl expand /> : null}
 
         <View
           style={{
-            height: mapHeight,
+            flex: 1,
             borderRadius: radii.md,
             overflow: 'hidden',
             backgroundColor: colors.surfaceMuted,
+          }}
+          onLayout={event => {
+            const { width: nextWidth, height: nextHeight } =
+              event.nativeEvent.layout
+            setMapSize(prev =>
+              Math.abs(prev.width - nextWidth) < 1 &&
+              Math.abs(prev.height - nextHeight) < 1
+                ? prev
+                : { width: nextWidth, height: nextHeight }
+            )
           }}
         >
           {hasCoords && focusLat != null && focusLon != null ? (
@@ -234,14 +238,13 @@ export default function MapScreen() {
                 heading={live.heading}
                 isAimedTarget={!!geo.isAimedTarget}
                 aimedTitle={copy.stamp.aimedPoint}
-                scheme={scheme}
                 recenterToken={recenterToken}
                 onAimDragEnd={geo.isAimedTarget ? onAimDragEnd : undefined}
               />
               <StampOverlay
-                frameWidth={stampReferenceSize(mapWidth, mapHeight)}
+                frameWidth={stampReferenceSize(mapSize.width, mapSize.height)}
                 scale={MAP_STAMP_SCALE}
-                appearance={mapStampLiveAppearance(scheme)}
+                appearance={MAP_STAMP_APPEARANCE}
               />
             </>
           ) : (
@@ -336,7 +339,7 @@ export default function MapScreen() {
             </View>
           </>
         )}
-      </ScrollView>
+      </View>
     </View>
   )
 }

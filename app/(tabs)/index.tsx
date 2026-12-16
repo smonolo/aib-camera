@@ -602,6 +602,7 @@ function CameraExperience() {
           facing="back"
           flash={flash}
           zoom={zoom}
+          animateShutter={false}
           selectedLens={Platform.OS === 'ios' ? selectedLens : undefined}
           onCameraReady={() => {
             setCameraReady(true)

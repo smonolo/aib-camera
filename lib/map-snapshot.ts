@@ -1,10 +1,14 @@
 import { File, Paths } from 'expo-file-system'
 
-export function decodeDataUrlBase64(dataUrl: string): Uint8Array {
+export function extractDataUrlBase64(dataUrl: string): string {
   const match = /^data:image\/[a-zA-Z0-9.+-]+;base64,(.+)$/.exec(dataUrl)
   const base64 = match?.[1]
   if (!base64) throw new Error('Invalid image data URL')
+  return base64
+}
 
+export function decodeDataUrlBase64(dataUrl: string): Uint8Array {
+  const base64 = extractDataUrlBase64(dataUrl)
   const atobFn = globalThis.atob
   if (typeof atobFn !== 'function') throw new Error('atob unavailable')
 
@@ -17,9 +21,9 @@ export function decodeDataUrlBase64(dataUrl: string): Uint8Array {
 }
 
 export async function writeJpegDataUrl(dataUrl: string): Promise<string> {
-  const bytes = decodeDataUrlBase64(dataUrl)
+  const base64 = extractDataUrlBase64(dataUrl)
   const file = new File(Paths.cache, `aib-map-${Date.now()}.jpg`)
   file.create({ overwrite: true })
-  await file.write(bytes)
+  await file.write(base64, { encoding: 'base64' })
   return file.uri
 }

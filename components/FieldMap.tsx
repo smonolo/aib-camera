@@ -6,6 +6,7 @@ import {
   useImperativeHandle,
   useMemo,
   useRef,
+  useState,
   type ComponentType,
   type Ref,
 } from 'react'
@@ -56,6 +57,7 @@ type MapWebViewProps = {
 const WebView = RNWebView as unknown as ComponentType<MapWebViewProps>
 
 const CAPTURE_TIMEOUT_MS = 20_000
+const MAX_RENDERER_RECOVERIES = 3
 
 export type FieldMapHandle = {
   captureJpeg: () => Promise<string>
@@ -71,7 +73,6 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
       heading,
       isAimedTarget,
       aimedTitle,
-      scheme,
       recenterToken,
       onAimDragEnd,
     },
@@ -79,6 +80,8 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
   ) {
     const webRef = useRef<MapWebViewHandle>(null)
     const readyRef = useRef(false)
+    const crashCountRef = useRef(0)
+    const [reloadKey, setReloadKey] = useState(0)
     const focusRef = useRef({ lat: focusLat, lon: focusLon })
     focusRef.current = { lat: focusLat, lon: focusLon }
     const propsRef = useRef({
@@ -118,9 +121,8 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
         heading: current.heading,
         isAimedTarget: current.isAimedTarget,
         aimedTitle: current.aimedTitle,
-        dark: scheme === 'dark',
       })
-    }, [scheme])
+    }, [reloadKey])
 
     const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const lastPushRef = useRef('')
@@ -183,6 +185,14 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
       pendingCaptureRef.current = null
       pending.reject(new Error('Map unavailable'))
     }, [])
+
+    const recoverWebView = useCallback(() => {
+      resetReady()
+      if (crashCountRef.current >= MAX_RENDERER_RECOVERIES) return
+      crashCountRef.current += 1
+      lastPushRef.current = ''
+      setReloadKey(count => count + 1)
+    }, [resetReady])
 
     const invalidateSize = useCallback(() => {
       if (!readyRef.current) return
@@ -286,13 +296,14 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
         }}
       >
         <WebView
-          key={scheme}
+          key={reloadKey}
           ref={webRef}
           style={StyleSheet.absoluteFill}
           originWhitelist={['*']}
           source={{ html }}
           onLoadEnd={() => {
             readyRef.current = true
+            crashCountRef.current = 0
             pushState(true)
             webRef.current?.injectJavaScript(
               leafletRecenterScript(focusLat, focusLon)
@@ -300,8 +311,8 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
             setTimeout(invalidateSize, 50)
           }}
           onError={resetReady}
-          onRenderProcessGone={resetReady}
-          onContentProcessDidTerminate={resetReady}
+          onRenderProcessGone={recoverWebView}
+          onContentProcessDidTerminate={recoverWebView}
           cacheEnabled
           allowsInlineMediaPlayback={false}
           mediaPlaybackRequiresUserAction

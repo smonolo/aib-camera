@@ -8,7 +8,7 @@ Independent, unofficial field camera for **Antincendio Boschivo (AIB)** and wild
 
 Bundle IDs: `dev.smnl.aibcamera` ([smnl.dev](https://smnl.dev)) · UI languages: Italian (default) and English · Timezone on stamps: `Europe/Rome`
 
-User-facing version: `1.3.0` · iOS `buildNumber`: `22` · Android `versionCode`: `13` (bump iOS `buildNumber` before each App Store upload; bump Android `versionCode` when shipping Play)
+User-facing version: `1.3.1` · iOS `buildNumber`: `24` · Android `versionCode`: `15` (bump iOS `buildNumber` before each App Store upload; bump Android `versionCode` when shipping Play)
 
 Privacy policy source: [PRIVACY.md](./PRIVACY.md) — host at the URL in `app.json` → `extra.privacyPolicyUrl` before store submission (required by Apple/Google).
 
@@ -29,7 +29,7 @@ Public changelog (markdown-backed on the marketing site): [aib.smnl.dev/camera/c
 - UI language: Italian (default) or English, switchable in Settings (stored on device)
 - App theme: System (default, synced with OS), Light, or Dark, switchable in Settings (stored on device)
 - Locality-first place labels + persistent geocode cache for offline reuse
-- **Map tab:** taller live map of the effective point (Me or Aimed) with the same live stamp overlay as Camera; **Copy** stamp info, **Maps**, and **Save as photo** (map + pins + stamped coords into the in-app gallery / capture log, same path as Camera). **iOS and Android** use Leaflet + OpenTopoMap in a WebView (no Google Maps SDK / API key / billing); returning to the tab calls Leaflet `invalidateSize` so tiles redraw if the WebView went stale. Aimed red pin is draggable — drop updates locked coords and distance from your GPS
+- **Map tab:** non-scrolling flex layout so the live map of the effective point (Me or Aimed) fills available height without scroll-gesture conflicts; always-light OpenTopoMap tiles via Leaflet in a WebView on **iOS and Android** (no Google Maps SDK / API key / billing) with the same live stamp overlay as Camera; **Copy** stamp info, **Maps**, and **Save as photo** (map + pins + stamped coords into the in-app gallery / capture log, same path as Camera). Returning to the tab calls Leaflet `invalidateSize`, and renderer kills automatically remount the WebView. Aimed red pin is draggable — drop updates locked coords and distance from your GPS
 - In-app gallery (source of truth, 3-column day grid in portrait / 5 in landscape; newest day first, newest→oldest within each day) + optional Photos album «AIB Camera»; open a photo for the **viewer** (swipe or bottom filmstrip, share/delete current)
 - Recent-capture thumbnail left of the shutter (opens the viewer). On the right: zoom button (opens zoom menu).
 - Deleting from the app also removes the copy in Photos when available; capture log stays

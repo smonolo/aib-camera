@@ -6,7 +6,6 @@ export type FieldMapProps = {
   heading: number | null
   isAimedTarget: boolean
   aimedTitle: string
-  scheme: 'light' | 'dark'
   recenterToken: string
   onAimDragEnd?: (lat: number, lon: number) => void
 }

@@ -2,7 +2,7 @@
   "expo": {
     "name": "AIB Camera",
     "slug": "aib-camera",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "orientation": "default",
     "newArchEnabled": true,
     "icon": "./assets/images/icon.png",
@@ -13,7 +13,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "dev.smnl.aibcamera",
-      "buildNumber": "23",
+      "buildNumber": "24",
       "infoPlist": {
         "NSCameraUsageDescription": "AIB Camera usa la fotocamera per scattare foto con data, ora e posizione per attività di antincendio boschivo.",
         "NSLocationWhenInUseUsageDescription": "AIB Camera usa la tua posizione GPS per stampare coordinate, altitudine, direzione e luogo sulla foto.",
@@ -45,7 +45,7 @@
     },
     "android": {
       "package": "dev.smnl.aibcamera",
-      "versionCode": 14,
+      "versionCode": 15,
       "userInterfaceStyle": "automatic",
       "adaptiveIcon": {
         "backgroundColor": "#AF2525",

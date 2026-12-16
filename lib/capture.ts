@@ -6,7 +6,11 @@ import { newCaptureId } from './config'
 import { writeCaptureExif } from './exif'
 import { buildEffectiveGeoSnapshot, getGeoSourceState } from './geo-source'
 import { captureGeoSnapshot, emptyGeoSnapshot } from './location'
-import { deleteMediaLibraryAssets, saveToAibAlbum } from './media'
+import {
+  deleteLocalPhotoFiles,
+  deleteMediaLibraryAssets,
+  saveToAibAlbum,
+} from './media'
 import { persistRawPhoto } from './persist-photo'
 import { softVoid, warn } from './soft'
 import { buildStampContent } from './stamp'
@@ -90,6 +94,10 @@ export async function finalizeCapture(
     settings,
     stampOptions
   )
+
+  if (photoUri && photoUri !== stampedUri) {
+    void deleteLocalPhotoFiles([photoUri])
+  }
 
   const captureId = newCaptureId()
   const record: CaptureRecord = {

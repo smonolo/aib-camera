@@ -8,7 +8,7 @@ import {
 } from '@/lib/leaflet-map-html'
 
 describe('buildLeafletMapHtml', () => {
-  it('embeds OpenTopoMap tiles in light mode', () => {
+  it('embeds light OpenTopoMap tiles with no dark filter', () => {
     const html = buildLeafletMapHtml({
       focusLat: 45.5,
       focusLon: 9.2,
@@ -17,7 +17,6 @@ describe('buildLeafletMapHtml', () => {
       heading: 90,
       isAimedTarget: false,
       aimedTitle: 'Aimed',
-      dark: false,
     })
     expect(html).toContain('tile.opentopomap.org')
     expect(html).toContain('maxNativeZoom: isRetina ? 16 : 17')
@@ -41,11 +40,14 @@ describe('buildLeafletMapHtml', () => {
     expect(html).not.toContain('margin-left: -18px')
     expect(html).not.toContain('unpkg.com')
     expect(html).not.toContain('cartocdn.com')
-    expect(html).not.toContain('<html class="aib-dark">')
-    expect(html).not.toContain('html.aib-dark .leaflet-tile-pane')
+    expect(html).toContain('color-scheme')
+    expect(html).toContain('only light')
+    expect(html).toContain("backgroundColor: '#e5e5e5'")
+    expect(html).not.toContain('aib-dark')
+    expect(html).not.toContain('invert(1)')
   })
 
-  it('uses OpenTopoMap with a dark tile filter in dark mode', () => {
+  it('wires draggable aimed target pin when aimed target is active', () => {
     const html = buildLeafletMapHtml({
       focusLat: 45.5,
       focusLon: 9.2,
@@ -54,23 +56,16 @@ describe('buildLeafletMapHtml', () => {
       heading: null,
       isAimedTarget: true,
       aimedTitle: 'Aimed',
-      dark: true,
     })
     expect(html).toContain('tile.opentopomap.org')
-    expect(html).toContain('invert(1)')
-    expect(html).toContain('aib-dark')
-    expect(html).toContain('color-scheme')
-    expect(html).toContain('only light')
-    expect(html).toContain('restoreCaptureTheme')
-    expect(html).toContain("backgroundColor: '#e5e5e5'")
-    expect(html).not.toContain('cartocdn.com')
+    expect(html).not.toContain('invert(1)')
+    expect(html).not.toContain('aib-dark')
     expect(html).toContain('isAimedTarget')
     expect(html).toContain('#AF2525')
     expect(html).toContain('draggable: true')
     expect(html).toContain('autoPan: false')
     expect(html).toContain('map.dragging.disable()')
     expect(html).toContain('aim-drag-end')
-    expect(html).toContain('#111111')
   })
 
   it('respects a custom zoom level and escapes the aimed title', () => {
@@ -82,7 +77,6 @@ describe('buildLeafletMapHtml', () => {
       heading: 0,
       isAimedTarget: true,
       aimedTitle: 'Punto mirato "stimato"',
-      dark: false,
       zoom: 17,
     })
     expect(html).toContain('"zoom":17')
@@ -224,7 +218,6 @@ describe('buildLeafletMapHtml capture wiring', () => {
       heading: null,
       isAimedTarget: false,
       aimedTitle: 'Aimed',
-      dark: false,
     })
     expect(html).toContain('html2canvas')
     expect(html).toContain('captureFieldMap')

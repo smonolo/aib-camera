@@ -88,6 +88,17 @@ describe('ensurePhotosLibraryPermission', () => {
     await expect(ensurePhotosLibraryPermission()).resolves.toBe(true)
     expect(requestPermissionsAsync).toHaveBeenCalled()
   })
+
+  it('does not re-prompt when permission is permanently denied', async () => {
+    ;(getPermissionsAsync as jest.Mock).mockResolvedValue({
+      granted: false,
+      canAskAgain: false,
+    })
+    const { requestPermissionsAsync } = jest.requireMock('expo-media-library')
+
+    await expect(ensurePhotosLibraryPermission()).resolves.toBe(false)
+    expect(requestPermissionsAsync).not.toHaveBeenCalled()
+  })
 })
 
 describe('saveToAibAlbum', () => {
