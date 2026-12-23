@@ -1,7 +1,7 @@
 import * as Haptics from '@/lib/haptics'
 import { router } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Text, useWindowDimensions, View } from 'react-native'
+import { Text, useWindowDimensions, View, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AimHeaderButton, AimModeControl } from '@/components/AimTargetControls'
@@ -44,6 +44,28 @@ import { radii, useAppColors } from '@/lib/theme'
 import { useLiveGeoSnapshot } from '@/lib/use-live-geo'
 import { useTabActive } from '@/lib/use-tab-active'
 import { useWindForGeo } from '@/lib/wind'
+
+const ACTION_GAP = 10
+const ACTION_MIN_WIDTH = 160
+
+const ACTIONS_STYLE: ViewStyle = {
+  flexDirection: 'row',
+  flexWrap: 'wrap',
+  columnGap: ACTION_GAP,
+  rowGap: 16,
+}
+const SAVE_ACTION_STYLE: ViewStyle = {
+  flexGrow: 1,
+  flexShrink: 1,
+  flexBasis: ACTION_MIN_WIDTH,
+}
+const SHARE_ACTIONS_STYLE: ViewStyle = {
+  flexDirection: 'row',
+  gap: ACTION_GAP,
+  flexGrow: 2,
+  flexShrink: 1,
+  flexBasis: ACTION_MIN_WIDTH * 2 + ACTION_GAP,
+}
 
 export default function MapScreen() {
   const insets = useSafeAreaInsets()
@@ -291,18 +313,18 @@ export default function MapScreen() {
           )}
         </View>
 
-        {landscape ? (
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button
-              label={copy.map.savePhoto}
-              name="camera"
-              onPress={() => {
-                void onSavePhoto()
-              }}
-              loading={saving}
-              disabled={!hasCoords || saving}
-              flex
-            />
+        <View style={ACTIONS_STYLE}>
+          <Button
+            label={copy.map.savePhoto}
+            name="camera"
+            onPress={() => {
+              void onSavePhoto()
+            }}
+            loading={saving}
+            disabled={!hasCoords || saving}
+            style={SAVE_ACTION_STYLE}
+          />
+          <View style={SHARE_ACTIONS_STYLE}>
             <Button
               label={copy.map.copy}
               name="copy"
@@ -324,41 +346,7 @@ export default function MapScreen() {
               disabled={!hasCoords}
             />
           </View>
-        ) : (
-          <>
-            <Button
-              label={copy.map.savePhoto}
-              name="camera"
-              onPress={() => {
-                void onSavePhoto()
-              }}
-              loading={saving}
-              disabled={!hasCoords || saving}
-            />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button
-                label={copy.map.copy}
-                name="copy"
-                variant="secondary"
-                onPress={() => {
-                  void onCopy()
-                }}
-                flex
-                disabled={!canShareLocation}
-              />
-              <Button
-                label={copy.map.openInMaps}
-                name="externalLink"
-                variant="secondary"
-                onPress={() => {
-                  void onOpenMaps()
-                }}
-                flex
-                disabled={!hasCoords}
-              />
-            </View>
-          </>
-        )}
+        </View>
       </View>
     </View>
   )
