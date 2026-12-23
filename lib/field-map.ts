@@ -1,11 +1,7 @@
-export type FieldMapProps = {
-  focusLat: number
-  focusLon: number
-  liveLat: number | null
-  liveLon: number | null
-  heading: number | null
-  isAimedTarget: boolean
-  aimedTitle: string
+import type { LeafletMapState } from './leaflet-map-html'
+
+export type FieldMapProps = LeafletMapState & {
+  active: boolean
   recenterToken: string
-  onAimDragEnd?: (lat: number, lon: number) => void
+  onAimDragEnd?: (lat: number, lon: number) => Promise<boolean>
 }

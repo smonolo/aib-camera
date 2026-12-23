@@ -1,4 +1,3 @@
-import { useFocusEffect } from 'expo-router'
 import {
   forwardRef,
   useCallback,
@@ -10,11 +9,15 @@ import {
   type ComponentType,
   type Ref,
 } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import { WebView as RNWebView } from 'react-native-webview'
 
+import { Button } from '@/components/Button'
+import { IconButton } from '@/components/IconButton'
 import type { FieldMapProps } from '@/lib/field-map'
+import { fonts } from '@/lib/fonts'
 import { useOnAppActive } from '@/lib/hooks'
+import { useI18n } from '@/lib/i18n/locale-context'
 import {
   buildLeafletMapHtml,
   leafletCaptureScript,
@@ -22,8 +25,12 @@ import {
   leafletRecenterScript,
   leafletUpdateScript,
   parseLeafletMapMessage,
+  type LeafletMapState,
 } from '@/lib/leaflet-map-html'
+import { isMapDocumentUrl, registerRendererCrash } from '@/lib/map-recovery'
 import { writeJpegDataUrl } from '@/lib/map-snapshot'
+import { warn } from '@/lib/soft'
+import { radii, useAppColors } from '@/lib/theme'
 
 type MapWebViewHandle = {
   injectJavaScript: (script: string) => void
@@ -34,357 +41,355 @@ type MapWebViewProps = {
   style?: object
   originWhitelist?: string[]
   source: { html: string }
-  onLoadEnd?: () => void
   onError?: () => void
   onRenderProcessGone?: () => void
   onContentProcessDidTerminate?: () => void
+  onShouldStartLoadWithRequest?: (request: { url: string }) => boolean
   onMessage?: (event: { nativeEvent: { data: string } }) => void
-  javaScriptEnabled?: boolean
-  domStorageEnabled?: boolean
   setSupportMultipleWindows?: boolean
   nestedScrollEnabled?: boolean
   scrollEnabled?: boolean
   overScrollMode?: string
-  androidLayerType?: string
   forceDarkOn?: boolean
-  cacheEnabled?: boolean
-  allowsInlineMediaPlayback?: boolean
-  mediaPlaybackRequiresUserAction?: boolean
   setBuiltInZoomControls?: boolean
-  displayZoomControls?: boolean
+  textZoom?: number
+  applicationNameForUserAgent?: string
 }
 
 const WebView = RNWebView as unknown as ComponentType<MapWebViewProps>
 
-const CAPTURE_TIMEOUT_MS = 20_000
-const MAX_RENDERER_RECOVERIES = 3
+const CAPTURE_TIMEOUT_MS = 15_000
+const READY_TIMEOUT_MS = 15_000
+const RECOVER_DELAY_MS = 250
+const PUSH_INTERVAL_MS = 180
+const RELEASE_WHEN_HIDDEN_MS = 20_000
+const ORIGIN_WHITELIST = ['*']
+
+type PendingCapture = {
+  resolve: (uri: string) => void
+  reject: (error: Error) => void
+  timer: ReturnType<typeof setTimeout>
+}
 
 export type FieldMapHandle = {
   captureJpeg: () => Promise<string>
 }
 
 export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
-  function FieldMap(
-    {
-      focusLat,
-      focusLon,
-      liveLat,
-      liveLon,
-      heading,
-      isAimedTarget,
-      aimedTitle,
-      recenterToken,
-      onAimDragEnd,
-    },
-    ref
-  ) {
+  function FieldMap(props, ref) {
+    const { active, recenterToken, onAimDragEnd } = props
+    const { copy } = useI18n()
+    const colors = useAppColors()
+    const [mounted, setMounted] = useState(active)
+    const [reloadKey, setReloadKey] = useState(0)
+    const [failed, setFailed] = useState(false)
+    const [tilesAvailable, setTilesAvailable] = useState(true)
+    const [following, setFollowing] = useState(true)
+
     const webRef = useRef<MapWebViewHandle>(null)
     const readyRef = useRef(false)
-    const crashCountRef = useRef(0)
-    const [reloadKey, setReloadKey] = useState(0)
-    const focusRef = useRef({ lat: focusLat, lon: focusLon })
-    focusRef.current = { lat: focusLat, lon: focusLon }
-    const propsRef = useRef({
-      focusLat,
-      focusLon,
-      liveLat,
-      liveLon,
-      heading,
-      isAimedTarget,
-      aimedTitle,
-    })
-    propsRef.current = {
-      focusLat,
-      focusLon,
-      liveLat,
-      liveLon,
-      heading,
-      isAimedTarget,
-      aimedTitle,
-    }
+    const crashesRef = useRef<number[]>([])
+    const lastPushRef = useRef('')
+    const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const pendingCaptureRef = useRef<PendingCapture | null>(null)
     const onAimDragEndRef = useRef(onAimDragEnd)
     onAimDragEndRef.current = onAimDragEnd
-    const layoutSizeRef = useRef({ width: 0, height: 0 })
-    const invalidateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-      null
+    const activeRef = useRef(active)
+    activeRef.current = active
+
+    const mapState: LeafletMapState = {
+      focusLat: props.focusLat,
+      focusLon: props.focusLon,
+      liveLat: props.liveLat,
+      liveLon: props.liveLon,
+      heading: props.heading,
+      isAimedTarget: props.isAimedTarget,
+      aimedTitle: props.aimedTitle,
+    }
+    const mapStateRef = useRef(mapState)
+    mapStateRef.current = mapState
+    const serializedState = JSON.stringify(mapState)
+
+    const source = useMemo(
+      () => ({ html: buildLeafletMapHtml(mapStateRef.current) }),
+      [reloadKey, mounted]
     )
-    const recoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-    const pendingCaptureRef = useRef<{
-      resolve: (uri: string) => void
-      reject: (error: Error) => void
-      timer: ReturnType<typeof setTimeout>
-    } | null>(null)
 
-    const html = useMemo(() => {
-      const current = propsRef.current
-      return buildLeafletMapHtml({
-        focusLat: current.focusLat,
-        focusLon: current.focusLon,
-        liveLat: current.liveLat,
-        liveLon: current.liveLon,
-        heading: current.heading,
-        isAimedTarget: current.isAimedTarget,
-        aimedTitle: current.aimedTitle,
-      })
-    }, [reloadKey])
-
-    const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-    const lastPushRef = useRef('')
-    const pendingPushRef = useRef({
-      focusLat,
-      focusLon,
-      liveLat,
-      liveLon,
-      heading,
-      isAimedTarget,
-      aimedTitle,
-    })
-
-    const pushState = useCallback((immediate = false) => {
-      if (!readyRef.current) return
-      const current = propsRef.current
-      const payload = {
-        focusLat: current.focusLat,
-        focusLon: current.focusLon,
-        liveLat: current.liveLat,
-        liveLon: current.liveLon,
-        heading: current.heading,
-        isAimedTarget: current.isAimedTarget,
-        aimedTitle: current.aimedTitle,
-      }
-      pendingPushRef.current = payload
-      const serialized = JSON.stringify(payload)
-      if (serialized === lastPushRef.current && pushTimerRef.current == null) {
-        return
-      }
-
-      const run = () => {
-        pushTimerRef.current = null
-        if (!readyRef.current) return
-        const next = pendingPushRef.current
-        const nextSerialized = JSON.stringify(next)
-        if (nextSerialized === lastPushRef.current) return
-        lastPushRef.current = nextSerialized
-        webRef.current?.injectJavaScript(leafletUpdateScript(next))
-      }
-
-      if (immediate) {
-        if (pushTimerRef.current) {
-          clearTimeout(pushTimerRef.current)
-          pushTimerRef.current = null
-        }
-        run()
-        return
-      }
-
-      if (pushTimerRef.current) return
-      pushTimerRef.current = setTimeout(run, 180)
+    const inject = useCallback((script: string) => {
+      if (readyRef.current) webRef.current?.injectJavaScript(script)
     }, [])
 
-    const clearInvalidateTimer = useCallback(() => {
-      if (invalidateTimerRef.current) {
-        clearTimeout(invalidateTimerRef.current)
-        invalidateTimerRef.current = null
-      }
-    }, [])
+    const pushNow = useCallback(() => {
+      if (!readyRef.current || !activeRef.current) return
+      const serialized = JSON.stringify(mapStateRef.current)
+      if (serialized === lastPushRef.current) return
+      lastPushRef.current = serialized
+      inject(leafletUpdateScript(mapStateRef.current))
+    }, [inject])
 
-    const resetReady = useCallback(() => {
-      readyRef.current = false
-      clearInvalidateTimer()
+    const recenter = useCallback(() => {
+      const { focusLat, focusLon } = mapStateRef.current
+      inject(leafletRecenterScript(focusLat, focusLon))
+    }, [inject])
+
+    const settleCapture = useCallback((): PendingCapture | null => {
       const pending = pendingCaptureRef.current
-      if (!pending) return
-      clearTimeout(pending.timer)
       pendingCaptureRef.current = null
-      pending.reject(new Error('Map unavailable'))
-    }, [clearInvalidateTimer])
+      if (pending) clearTimeout(pending.timer)
+      return pending
+    }, [])
 
-    const recoverWebView = useCallback(() => {
-      resetReady()
-      if (crashCountRef.current >= MAX_RENDERER_RECOVERIES) return
-      crashCountRef.current += 1
+    const resetSession = useCallback(() => {
+      readyRef.current = false
       lastPushRef.current = ''
-      if (recoverTimerRef.current) clearTimeout(recoverTimerRef.current)
-      recoverTimerRef.current = setTimeout(() => {
-        recoverTimerRef.current = null
-        setReloadKey(count => count + 1)
-      }, 150)
-    }, [resetReady])
+      if (pushTimerRef.current) {
+        clearTimeout(pushTimerRef.current)
+        pushTimerRef.current = null
+      }
+      settleCapture()?.reject(new Error(copy.map.retrySoon))
+    }, [copy.map.retrySoon, settleCapture])
+    const resetSessionRef = useRef(resetSession)
+    resetSessionRef.current = resetSession
 
-    const invalidateSize = useCallback(() => {
-      if (!readyRef.current) return
-      webRef.current?.injectJavaScript(leafletInvalidateSizeScript())
+    const reload = useCallback(() => {
+      resetSessionRef.current()
+      setFailed(false)
+      setTilesAvailable(true)
+      setFollowing(true)
+      setReloadKey(count => count + 1)
+    }, [])
+
+    const onRendererGone = useCallback(() => {
+      resetSessionRef.current()
+      const { crashes, canRecover } = registerRendererCrash(crashesRef.current)
+      crashesRef.current = crashes
+      warn(`Map renderer gone (${crashes.length} recent)`)
+      setMounted(false)
+      if (!canRecover) setFailed(true)
     }, [])
 
     useEffect(() => {
-      readyRef.current = false
-      lastPushRef.current = ''
-    }, [html])
+      if (!active || mounted || failed) return
+      const timer = setTimeout(() => {
+        reload()
+        setMounted(true)
+      }, RECOVER_DELAY_MS)
+      return () => clearTimeout(timer)
+    }, [active, failed, mounted, reload])
 
     useEffect(() => {
-      pushState()
-    }, [
-      aimedTitle,
-      focusLat,
-      focusLon,
-      heading,
-      isAimedTarget,
-      liveLat,
-      liveLon,
-      pushState,
-    ])
-
-    useEffect(
-      () => () => {
-        clearInvalidateTimer()
-        if (recoverTimerRef.current) {
-          clearTimeout(recoverTimerRef.current)
-          recoverTimerRef.current = null
-        }
-        if (pushTimerRef.current) {
-          clearTimeout(pushTimerRef.current)
-          pushTimerRef.current = null
-        }
-      },
-      [clearInvalidateTimer]
-    )
+      if (active || !mounted || Platform.OS !== 'android') return
+      const timer = setTimeout(() => {
+        resetSessionRef.current()
+        setMounted(false)
+      }, RELEASE_WHEN_HIDDEN_MS)
+      return () => clearTimeout(timer)
+    }, [active, mounted])
 
     useEffect(() => {
-      if (!readyRef.current) return
-      const { lat, lon } = focusRef.current
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
-      webRef.current?.injectJavaScript(leafletRecenterScript(lat, lon))
-    }, [recenterToken])
+      if (!active || !mounted || failed) return
+      const timer = setTimeout(() => {
+        if (!readyRef.current) setFailed(true)
+      }, READY_TIMEOUT_MS)
+      return () => clearTimeout(timer)
+    }, [active, failed, mounted, reloadKey])
 
-    useFocusEffect(
-      useCallback(() => {
-        const timer = setTimeout(invalidateSize, 50)
-        return () => clearTimeout(timer)
-      }, [invalidateSize])
-    )
+    useEffect(() => {
+      if (pushTimerRef.current) return
+      pushTimerRef.current = setTimeout(() => {
+        pushTimerRef.current = null
+        pushNow()
+      }, PUSH_INTERVAL_MS)
+    }, [pushNow, serializedState])
 
-    useOnAppActive(() => {
-      invalidateSize()
-    })
+    useEffect(() => {
+      if (!active) return
+      pushNow()
+      const timer = setTimeout(() => inject(leafletInvalidateSizeScript()), 50)
+      return () => clearTimeout(timer)
+    }, [active, inject, pushNow])
+
+    useEffect(() => {
+      pushNow()
+      recenter()
+    }, [pushNow, recenter, recenterToken])
+
+    useOnAppActive(() => inject(leafletInvalidateSizeScript()))
+
+    useEffect(() => () => resetSessionRef.current(), [])
 
     useImperativeHandle(
       ref,
       () => ({
         captureJpeg: () =>
           new Promise<string>((resolve, reject) => {
-            if (!readyRef.current || !webRef.current) {
-              reject(new Error('Map is not ready'))
+            if (!readyRef.current || pendingCaptureRef.current) {
+              reject(new Error(copy.map.retrySoon))
               return
             }
-            if (pendingCaptureRef.current) {
-              reject(new Error('Capture already in progress'))
-              return
-            }
-            const timer = setTimeout(() => {
-              pendingCaptureRef.current = null
-              reject(new Error('Map capture timed out'))
-            }, CAPTURE_TIMEOUT_MS)
+            pushNow()
+            const timer = setTimeout(
+              () => settleCapture()?.reject(new Error(copy.map.retrySoon)),
+              CAPTURE_TIMEOUT_MS
+            )
             pendingCaptureRef.current = { resolve, reject, timer }
-            webRef.current.injectJavaScript(leafletCaptureScript())
+            inject(leafletCaptureScript())
           }),
       }),
-      []
+      [copy.map.retrySoon, inject, pushNow, settleCapture]
     )
 
-    useEffect(
-      () => () => {
-        const pending = pendingCaptureRef.current
-        if (!pending) return
-        clearTimeout(pending.timer)
-        pendingCaptureRef.current = null
-        pending.reject(new Error('Map unmounted'))
-      },
-      []
-    )
+    const onAimDropped = async (lat: number, lon: number) => {
+      const accepted = await onAimDragEndRef.current?.(lat, lon)
+      if (accepted) return
+      lastPushRef.current = ''
+      pushNow()
+    }
+
+    const onMessage = (data: string) => {
+      const message = parseLeafletMapMessage(data)
+      switch (message?.type) {
+        case 'ready':
+          readyRef.current = true
+          lastPushRef.current = ''
+          pushNow()
+          inject(leafletInvalidateSizeScript())
+          return
+        case 'tiles':
+          setTilesAvailable(message.available)
+          return
+        case 'follow':
+          setFollowing(message.following)
+          return
+        case 'aim-drag-end':
+          void onAimDropped(message.lat, message.lon)
+          return
+        case 'map-snapshot-error':
+          warn('Map snapshot failed', message.message)
+          settleCapture()?.reject(new Error(copy.map.retrySoon))
+          return
+        case 'map-snapshot': {
+          const pending = settleCapture()
+          if (!pending) return
+          writeJpegDataUrl(message.dataUrl).then(pending.resolve, error => {
+            warn('Map snapshot write failed', error)
+            pending.reject(new Error(copy.map.retrySoon))
+          })
+        }
+      }
+    }
+
+    if (failed) {
+      return (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: 24,
+              gap: 16,
+            },
+          ]}
+        >
+          <Text
+            style={{
+              fontFamily: fonts.medium,
+              fontSize: 15,
+              lineHeight: 22,
+              color: colors.muted,
+              textAlign: 'center',
+            }}
+          >
+            {copy.map.unavailable}
+          </Text>
+          <Button
+            label={copy.map.reload}
+            onPress={() => {
+              crashesRef.current = []
+              reload()
+              setMounted(true)
+            }}
+            style={{ alignSelf: 'stretch' }}
+          />
+        </View>
+      )
+    }
 
     return (
       <View
         style={StyleSheet.absoluteFill}
-        onLayout={event => {
-          const { width, height } = event.nativeEvent.layout
-          const prev = layoutSizeRef.current
-          if (
-            Math.abs(prev.width - width) < 1 &&
-            Math.abs(prev.height - height) < 1
-          ) {
-            return
-          }
-          layoutSizeRef.current = { width, height }
-          invalidateSize()
-        }}
+        onLayout={() => inject(leafletInvalidateSizeScript())}
       >
-        <WebView
-          key={reloadKey}
-          ref={webRef}
-          style={StyleSheet.absoluteFill}
-          originWhitelist={['*']}
-          source={{ html }}
-          onLoadEnd={() => {
-            readyRef.current = true
-            crashCountRef.current = 0
-            pushState(true)
-            const { lat, lon } = focusRef.current
-            if (Number.isFinite(lat) && Number.isFinite(lon)) {
-              webRef.current?.injectJavaScript(leafletRecenterScript(lat, lon))
+        {mounted ? (
+          <WebView
+            key={reloadKey}
+            ref={webRef}
+            style={StyleSheet.absoluteFill}
+            originWhitelist={ORIGIN_WHITELIST}
+            source={source}
+            onError={() => setFailed(true)}
+            onRenderProcessGone={onRendererGone}
+            onContentProcessDidTerminate={onRendererGone}
+            onShouldStartLoadWithRequest={request =>
+              isMapDocumentUrl(request.url)
             }
-            clearInvalidateTimer()
-            invalidateTimerRef.current = setTimeout(() => {
-              invalidateTimerRef.current = null
-              invalidateSize()
-            }, 50)
+            onMessage={event => onMessage(event.nativeEvent.data)}
+            setSupportMultipleWindows={false}
+            setBuiltInZoomControls={false}
+            nestedScrollEnabled
+            scrollEnabled={false}
+            overScrollMode="never"
+            forceDarkOn={false}
+            textZoom={100}
+            applicationNameForUserAgent="AIBCamera"
+          />
+        ) : null}
+
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: 12,
+            right: 12,
+            bottom: 56,
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            justifyContent: 'flex-end',
+            gap: 12,
           }}
-          onError={resetReady}
-          onRenderProcessGone={recoverWebView}
-          onContentProcessDidTerminate={recoverWebView}
-          cacheEnabled
-          allowsInlineMediaPlayback={false}
-          mediaPlaybackRequiresUserAction
-          setBuiltInZoomControls={false}
-          displayZoomControls={false}
-          onMessage={event => {
-            const message = parseLeafletMapMessage(event.nativeEvent.data)
-            if (!message) return
-
-            if (message.type === 'aim-drag-end') {
-              onAimDragEndRef.current?.(message.lat, message.lon)
-              return
-            }
-
-            const pending = pendingCaptureRef.current
-            if (!pending) return
-
-            if (message.type === 'map-snapshot-error') {
-              clearTimeout(pending.timer)
-              pendingCaptureRef.current = null
-              pending.reject(new Error(message.message))
-              return
-            }
-
-            if (message.type === 'map-snapshot') {
-              clearTimeout(pending.timer)
-              pendingCaptureRef.current = null
-              void writeJpegDataUrl(message.dataUrl)
-                .then(uri => pending.resolve(uri))
-                .catch(error =>
-                  pending.reject(
-                    error instanceof Error ? error : new Error(String(error))
-                  )
-                )
-            }
-          }}
-          javaScriptEnabled
-          domStorageEnabled
-          setSupportMultipleWindows={false}
-          nestedScrollEnabled
-          scrollEnabled={false}
-          overScrollMode="never"
-          androidLayerType="none"
-          forceDarkOn={false}
-        />
+        >
+          {tilesAvailable ? null : (
+            <View
+              pointerEvents="none"
+              style={{
+                flex: 1,
+                borderRadius: radii.sm,
+                backgroundColor: colors.surface,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: fonts.medium,
+                  fontSize: 13,
+                  lineHeight: 18,
+                  color: colors.fg,
+                }}
+              >
+                {copy.map.tilesOffline}
+              </Text>
+            </View>
+          )}
+          {following ? null : (
+            <IconButton
+              name="mapPin"
+              accessibilityLabel={copy.map.recenter}
+              onPress={recenter}
+            />
+          )}
+        </View>
       </View>
     )
   }

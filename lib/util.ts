@@ -7,7 +7,7 @@ export function uniqueStrings(
 export function createSerialQueue() {
   let chain: Promise<unknown> = Promise.resolve()
 
-  return (task: () => Promise<void>): Promise<void> => {
+  return <T>(task: () => Promise<T>): Promise<T> => {
     const run = chain.then(task, task)
     chain = run.then(
       () => undefined,

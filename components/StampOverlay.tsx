@@ -34,7 +34,7 @@ const StampBox = memo(function StampBox({
   textColor,
   backgroundColor,
 }: StampBoxProps) {
-  if (lines.length === 0 || fontSize <= 0) return null
+  if (lines.length === 0) return null
 
   const useShadow = bgAlpha < 0.55
   const darkText = textColor === '#000000' || textColor === '#000'
@@ -52,7 +52,8 @@ const StampBox = memo(function StampBox({
     >
       {lines.map((line, index) => (
         <Text
-          key={`stamp-${index}-${line.slice(0, 12)}`}
+          key={`stamp-${index}`}
+          allowFontScaling={false}
           style={{
             fontFamily: fonts.semibold,
             fontSize,
@@ -104,9 +105,15 @@ type Props = {
   frameWidth: number
   scale?: number
   appearance?: StampAppearance
+  bottomInset?: number
 }
 
-export function StampOverlay({ frameWidth, scale = 1, appearance }: Props) {
+export function StampOverlay({
+  frameWidth,
+  scale = 1,
+  appearance,
+  bottomInset = 0,
+}: Props) {
   const { settings } = useStampSettings()
   const { locale } = useI18n()
   const geo = useEffectiveGeoSnapshot()
@@ -159,7 +166,7 @@ export function StampOverlay({ frameWidth, scale = 1, appearance }: Props) {
         <View
           style={{
             position: 'absolute',
-            bottom: metrics.edgePad,
+            bottom: metrics.edgePad + bottomInset,
             left: metrics.edgePad,
           }}
         >

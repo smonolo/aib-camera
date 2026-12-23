@@ -57,7 +57,8 @@ async function stampOrPersistRaw(
   photoUri: string,
   snap: GeoSnapshot,
   settings: StampSettings,
-  stampOptions?: CompositeStampOptions
+  stampOptions?: CompositeStampOptions,
+  onStampFailed?: () => void
 ): Promise<string> {
   try {
     return await compositeStampOntoPhoto(
@@ -68,7 +69,9 @@ async function stampOrPersistRaw(
     )
   } catch (error) {
     warn('Stamp composite failed; keeping unstamped photo', error)
-    return persistRawPhoto(photoUri)
+    const uri = await persistRawPhoto(photoUri)
+    onStampFailed?.()
+    return uri
   }
 }
 
@@ -94,6 +97,7 @@ function queueAlbumSave(
 
 export type FinalizeCaptureOptions = {
   onAlbumPermissionDenied?: () => void
+  onStampFailed?: () => void
 }
 
 export async function finalizeCapture(
@@ -107,7 +111,8 @@ export async function finalizeCapture(
     photoUri,
     snap,
     settings,
-    stampOptions
+    stampOptions,
+    options?.onStampFailed
   )
 
   if (photoUri && photoUri !== stampedUri) {

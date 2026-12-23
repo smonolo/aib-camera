@@ -182,6 +182,19 @@ export default function PhotoDetailScreen() {
     photosRef.current = photos
   }, [photos])
 
+  useEffect(() => {
+    if (!photosRef.current?.length) return
+    ignorePagerSync.current = true
+    const frame = requestAnimationFrame(() => {
+      pagerRef.current?.scrollToOffset({
+        offset: indexRef.current * width,
+        animated: false,
+      })
+      ignorePagerSync.current = false
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [width])
+
   const photo = photos?.[index] ?? null
   const selectedId = photo?.id ?? null
   const photoCount = photos?.length ?? 0

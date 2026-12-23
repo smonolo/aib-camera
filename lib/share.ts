@@ -1,7 +1,7 @@
 import * as Sharing from 'expo-sharing'
 import { Platform, Share } from 'react-native'
 
-import { warn } from './soft'
+import { softTry } from './soft'
 
 type ShareFileOptions = {
   mimeType: string
@@ -10,29 +10,29 @@ type ShareFileOptions = {
   title?: string
 }
 
+async function sharingAvailable(): Promise<boolean> {
+  return softTry(
+    'Sharing availability check failed',
+    () => Sharing.isAvailableAsync(),
+    false
+  )
+}
+
 export async function shareFile(
   uri: string,
   options: ShareFileOptions
 ): Promise<void> {
-  try {
-    if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(uri, {
-        mimeType: options.mimeType,
-        dialogTitle: options.dialogTitle,
-        UTI: options.uti,
-      })
-      return
-    }
-  } catch (error) {
-    warn('expo-sharing failed; falling back to Share', error)
+  if (Platform.OS !== 'ios' || (await sharingAvailable())) {
+    await Sharing.shareAsync(uri, {
+      mimeType: options.mimeType,
+      dialogTitle: options.dialogTitle,
+      UTI: options.uti,
+    })
+    return
   }
 
-  await Share.share(
-    Platform.OS === 'ios'
-      ? { url: uri, title: options.title ?? options.dialogTitle }
-      : {
-          message: uri,
-          title: options.title ?? options.dialogTitle,
-        }
-  )
+  await Share.share({
+    url: uri,
+    title: options.title ?? options.dialogTitle,
+  })
 }

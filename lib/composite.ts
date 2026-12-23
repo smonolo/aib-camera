@@ -140,6 +140,7 @@ export type CompositeStampOptions = {
   shadowColor?: string
   backgroundColor?: string
   backgroundAlpha?: number
+  bottomInsetRatio?: number
 }
 
 async function paintStampOnCanvas(
@@ -215,7 +216,10 @@ async function paintStampOnCanvas(
       drawStampBox({
         ...boxArgs,
         lines: content.customLines,
-        originY: height - edgePad - customBlockHeight,
+        originY:
+          height * (1 - (options?.bottomInsetRatio ?? 0)) -
+          edgePad -
+          customBlockHeight,
       })
     }
   } finally {

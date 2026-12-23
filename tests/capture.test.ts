@@ -11,7 +11,7 @@ jest.mock('@/lib/exif', () => ({
 jest.mock('@/lib/media', () => ({
   PhotosPermissionDeniedError: class PhotosPermissionDeniedError extends Error {},
   saveToAibAlbum: jest.fn(),
-  deleteMediaLibraryAssets: jest.fn(async () => undefined),
+  deleteMediaLibraryAssets: jest.fn(async () => []),
   deleteLocalPhotoFiles: jest.fn(async () => undefined),
 }))
 jest.mock('@/lib/persist-photo', () => ({
@@ -140,7 +140,7 @@ beforeEach(() => {
     id: captureId,
     mediaLibraryAssetId: 'asset-1',
   })
-  ;(deleteMediaLibraryAssets as jest.Mock).mockResolvedValue(undefined)
+  ;(deleteMediaLibraryAssets as jest.Mock).mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -291,13 +291,17 @@ describe('finalizeCapture', () => {
       new Error('skia boom')
     )
 
+    const onStampFailed = jest.fn()
     const record = await finalizeCapture(
       'file:///tmp/camera.jpg',
       snap(),
-      DEFAULT_STAMP_SETTINGS
+      DEFAULT_STAMP_SETTINGS,
+      undefined,
+      { onStampFailed }
     )
     await flushMicrotasks()
 
+    expect(onStampFailed).toHaveBeenCalledTimes(1)
     expect(persistRawPhoto).toHaveBeenCalledWith('file:///tmp/camera.jpg')
     expect(record.uri).toBe('file:///captures/raw.jpg')
     expect(writeCaptureExif).toHaveBeenCalledWith(

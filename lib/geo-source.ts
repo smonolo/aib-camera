@@ -150,9 +150,19 @@ export type MoveTargetResult =
   | { ok: true; sticky: StickyTarget }
   | { ok: false; reason: 'no_gps' | 'bad_distance' }
 
-export async function lockAimedTarget(
-  distanceM: number
-): Promise<LockTargetResult> {
+function commitSticky(sticky: StickyTarget): StickyTarget {
+  setState({ mode: 'target', sticky })
+  void resolveStickyAddress(sticky)
+  return sticky
+}
+
+async function resolveStickyAddress(sticky: StickyTarget): Promise<void> {
+  const address = await reverseGeocodeCoords(sticky.lat, sticky.lon)
+  if (address == null || state.sticky !== sticky) return
+  setState({ ...state, sticky: { ...sticky, address } })
+}
+
+export function lockAimedTarget(distanceM: number): LockTargetResult {
   const distance = parseAimDistanceMeters(distanceM)
   if (distance == null) {
     return { ok: false, reason: 'bad_distance' }
@@ -167,24 +177,20 @@ export async function lockAimedTarget(
   }
 
   const dest = destinationPoint(live.lat, live.lon, live.heading, distance)
-  const address = await reverseGeocodeCoords(dest.lat, dest.lon)
-  const sticky: StickyTarget = {
-    lat: dest.lat,
-    lon: dest.lon,
-    address,
-    distanceM: distance,
-    lockedHeading: live.heading,
-    lockedAt: new Date().toISOString(),
+  return {
+    ok: true,
+    sticky: commitSticky({
+      lat: dest.lat,
+      lon: dest.lon,
+      address: null,
+      distanceM: distance,
+      lockedHeading: live.heading,
+      lockedAt: new Date().toISOString(),
+    }),
   }
-
-  setState({ mode: 'target', sticky })
-  return { ok: true, sticky }
 }
 
-export async function moveAimedTarget(
-  lat: number,
-  lon: number
-): Promise<MoveTargetResult> {
+export function moveAimedTarget(lat: number, lon: number): MoveTargetResult {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
     return { ok: false, reason: 'bad_distance' }
   }
@@ -201,19 +207,17 @@ export async function moveAimedTarget(
     return { ok: false, reason: 'bad_distance' }
   }
 
-  const lockedHeading = bearingDegrees(live.lat, live.lon, lat, lon)
-  const address = await reverseGeocodeCoords(lat, lon)
-  const sticky: StickyTarget = {
-    lat,
-    lon,
-    address,
-    distanceM: distance,
-    lockedHeading,
-    lockedAt: new Date().toISOString(),
+  return {
+    ok: true,
+    sticky: commitSticky({
+      lat,
+      lon,
+      address: null,
+      distanceM: distance,
+      lockedHeading: bearingDegrees(live.lat, live.lon, lat, lon),
+      lockedAt: new Date().toISOString(),
+    }),
   }
-
-  setState({ mode: 'target', sticky })
-  return { ok: true, sticky }
 }
 
 export function setGeoSourceMode(mode: GeoSourceMode): void {

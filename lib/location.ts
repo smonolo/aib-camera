@@ -1,7 +1,7 @@
 import * as Location from 'expo-location'
 
 import { haversineMeters } from './geo-math'
-import { softTry } from './soft'
+import { softTry, warn } from './soft'
 import { findNearestGeocodeCache, upsertGeocodeCacheEntry } from './storage'
 import type { GeoSnapshot } from './types'
 
@@ -10,6 +10,8 @@ const GEOCODE_CACHE_RADIUS_M = 2500
 const GEOCODE_REFRESH_MIN_M = 600
 const GEOCODE_TIMEOUT_MS = 2000
 const CAPTURE_POSITION_TIMEOUT_MS = 2000
+const LAST_KNOWN_MAX_AGE_MS = 5 * 60 * 1000
+const GEOCODE_RETRY_MS = 30_000
 const HEADING_TIMEOUT_MS = 800
 const MIN_HEADING_ACCURACY = 1
 const HEADING_SMOOTH_ALPHA = 0.28
@@ -18,6 +20,7 @@ let lastGeocodeKey = ''
 let lastGeocodeAddress: string | null = null
 let lastGeocodeLat: number | null = null
 let lastGeocodeLon: number | null = null
+let lastGeocodeExpiresAt = Number.POSITIVE_INFINITY
 let smoothedHeading: number | null = null
 let headingOrientationOffset = 0
 
@@ -26,6 +29,7 @@ export function resetGeocodeMemory(): void {
   lastGeocodeAddress = null
   lastGeocodeLat = null
   lastGeocodeLon = null
+  lastGeocodeExpiresAt = Number.POSITIVE_INFINITY
   smoothedHeading = null
   headingOrientationOffset = 0
 }
@@ -34,12 +38,14 @@ function rememberGeocode(
   key: string,
   address: string | null,
   latitude: number,
-  longitude: number
+  longitude: number,
+  expiresAt = Number.POSITIVE_INFINITY
 ): void {
   lastGeocodeKey = key
   lastGeocodeAddress = address
   lastGeocodeLat = latitude
   lastGeocodeLon = longitude
+  lastGeocodeExpiresAt = expiresAt
 }
 
 function stickyGeocodeAddress(
@@ -98,7 +104,7 @@ export async function withTimeout<T>(
   }
 }
 
-async function hasForegroundLocationPermission(): Promise<boolean> {
+export async function hasForegroundLocationPermission(): Promise<boolean> {
   return softTry(
     'Location permission check failed',
     async () => (await Location.getForegroundPermissionsAsync()).granted,
@@ -288,24 +294,18 @@ export async function reverseGeocodeCoords(
   latitude: number,
   longitude: number
 ): Promise<string | null> {
-  return reverseGeocodeSafe(latitude, longitude)
+  const sticky = stickyGeocodeAddress(latitude, longitude)
+  if (sticky !== undefined) return sticky
+  return (
+    (await fetchGeocodeAddress(latitude, longitude)) ??
+    (await cachedGeocodeAddress(latitude, longitude))
+  )
 }
 
-async function reverseGeocodeSafe(
+async function fetchGeocodeAddress(
   latitude: number,
   longitude: number
 ): Promise<string | null> {
-  const key = geocodeCellKey(latitude, longitude)
-  if (key === lastGeocodeKey) {
-    return lastGeocodeAddress
-  }
-
-  const sticky = stickyGeocodeAddress(latitude, longitude)
-  if (sticky !== undefined) {
-    lastGeocodeKey = key
-    return sticky
-  }
-
   try {
     const results = await withTimeout(
       Location.reverseGeocodeAsync({ latitude, longitude }),
@@ -313,33 +313,65 @@ async function reverseGeocodeSafe(
       'geocode-timeout'
     )
     const first = results[0]
-    const formatted = first ? formatGeocodeAddress(first) : null
-    if (formatted) {
-      rememberGeocode(key, formatted, latitude, longitude)
-      void upsertGeocodeCacheEntry({
-        key,
-        address: formatted,
-        lat: latitude,
-        lon: longitude,
-      })
-      return formatted
-    }
-  } catch {}
+    const address = first ? formatGeocodeAddress(first) : null
+    if (!address) return null
+    void upsertGeocodeCacheEntry({
+      key: geocodeCellKey(latitude, longitude),
+      address,
+      lat: latitude,
+      lon: longitude,
+    })
+    return address
+  } catch {
+    return null
+  }
+}
 
+async function cachedGeocodeAddress(
+  latitude: number,
+  longitude: number
+): Promise<string | null> {
   try {
     const cached = await findNearestGeocodeCache(
       latitude,
       longitude,
       GEOCODE_CACHE_RADIUS_M
     )
-    if (cached) {
-      rememberGeocode(key, cached.address, latitude, longitude)
-      return cached.address
-    }
-  } catch {}
+    return cached?.address ?? null
+  } catch {
+    return null
+  }
+}
 
-  rememberGeocode(key, null, latitude, longitude)
-  return null
+async function reverseGeocodeSafe(
+  latitude: number,
+  longitude: number
+): Promise<string | null> {
+  const key = geocodeCellKey(latitude, longitude)
+  if (Date.now() < lastGeocodeExpiresAt) {
+    if (key === lastGeocodeKey) return lastGeocodeAddress
+    const sticky = stickyGeocodeAddress(latitude, longitude)
+    if (sticky !== undefined) {
+      lastGeocodeKey = key
+      return sticky
+    }
+  }
+
+  const fetched = await fetchGeocodeAddress(latitude, longitude)
+  if (fetched != null) {
+    rememberGeocode(key, fetched, latitude, longitude)
+    return fetched
+  }
+
+  const cached = await cachedGeocodeAddress(latitude, longitude)
+  rememberGeocode(
+    key,
+    cached,
+    latitude,
+    longitude,
+    Date.now() + GEOCODE_RETRY_MS
+  )
+  return cached
 }
 
 type CaptureGeoOptions = {
@@ -369,13 +401,18 @@ export async function captureGeoSnapshot(
   try {
     const position = await withTimeout(
       Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
+        accuracy: Location.Accuracy.High,
+        mayShowUserSettingsDialog: false,
       }),
       positionTimeoutMs,
       'position-timeout'
     ).catch(async () => {
-      const last = await Location.getLastKnownPositionAsync()
-      if (!last) throw new Error('Posizione non disponibile')
+      const last = await withTimeout(
+        Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS }),
+        HEADING_TIMEOUT_MS,
+        'last-known-timeout'
+      )
+      if (!last) throw new Error('position-unavailable')
       return last
     })
 
@@ -416,45 +453,57 @@ export async function captureGeoSnapshot(
   }
 }
 
+const WATCH_OPTIONS: Location.LocationOptions = {
+  accuracy: Location.Accuracy.High,
+  distanceInterval: 5,
+  timeInterval: 3000,
+}
+
 export async function watchPosition(
   onUpdate: (
     geo: Pick<GeoSnapshot, 'lat' | 'lon' | 'accuracy' | 'altitude' | 'address'>
-  ) => void
+  ) => void,
+  options?: { allowSettingsDialog?: boolean }
 ): Promise<Location.LocationSubscription | null> {
   const granted = await hasForegroundLocationPermission()
   if (!granted) return null
 
-  try {
-    return await Location.watchPositionAsync(
-      {
-        accuracy: Location.Accuracy.Balanced,
-        distanceInterval: 12,
-        timeInterval: 5000,
-      },
-      position => {
-        const { latitude, longitude, accuracy, altitude } = position.coords
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return
-        onUpdate({
-          lat: latitude,
-          lon: longitude,
-          accuracy: accuracy ?? null,
-          altitude: altitude ?? null,
-          address: lastGeocodeAddress,
-        })
-        void reverseGeocodeSafe(latitude, longitude).then(address => {
-          onUpdate({
-            lat: latitude,
-            lon: longitude,
-            accuracy: accuracy ?? null,
-            altitude: altitude ?? null,
-            address,
-          })
-        })
-      }
-    )
-  } catch {
-    return null
+  let sequence = 0
+  const onPosition = (position: Location.LocationObject) => {
+    const { latitude, longitude, accuracy, altitude } = position.coords
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return
+    const current = ++sequence
+    const fix = {
+      lat: latitude,
+      lon: longitude,
+      accuracy: accuracy ?? null,
+      altitude: altitude ?? null,
+    }
+    const known = stickyGeocodeAddress(latitude, longitude) ?? null
+    onUpdate({ ...fix, address: known })
+    void reverseGeocodeSafe(latitude, longitude).then(address => {
+      if (current !== sequence || address === known) return
+      onUpdate({ ...fix, address })
+    })
   }
+
+  if (options?.allowSettingsDialog) {
+    try {
+      return await Location.watchPositionAsync(WATCH_OPTIONS, onPosition)
+    } catch (error) {
+      warn('Location settings not satisfied; using GPS only', error)
+    }
+  }
+
+  return softTry(
+    'Position watch failed',
+    () =>
+      Location.watchPositionAsync(
+        { ...WATCH_OPTIONS, mayShowUserSettingsDialog: false },
+        onPosition
+      ),
+    null
+  )
 }
 
 export async function watchHeading(

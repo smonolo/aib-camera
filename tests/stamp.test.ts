@@ -625,3 +625,13 @@ describe('formatGalleryDayLabel', () => {
     expect(label).toContain('2024')
   })
 })
+
+describe('stampLayoutMetrics lower bound', () => {
+  it('never yields a zero font size, which is fatal on Android', () => {
+    for (const reference of [0, 1, 5, 20]) {
+      expect(
+        stampLayoutMetrics(reference, DEFAULT_STAMP_SETTINGS).fontSize
+      ).toBeGreaterThan(0)
+    }
+  })
+})

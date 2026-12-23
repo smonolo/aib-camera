@@ -1,7 +1,6 @@
 import * as Haptics from '@/lib/haptics'
-import * as Linking from 'expo-linking'
 import { router } from 'expo-router'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -20,6 +19,7 @@ import {
   useEffectiveGeoSnapshot,
   useGeoSource,
 } from '@/lib/geo-source'
+import { useOnAppActive } from '@/lib/hooks'
 import { useI18n } from '@/lib/i18n/locale-context'
 import {
   CAMERA,
@@ -29,17 +29,20 @@ import {
   screenEdgePad,
   tabScrollBottomPad,
 } from '@/lib/layout'
-import { mapsOpenUrl } from '@/lib/location-share'
+import { MAP_ATTRIBUTION_HEIGHT } from '@/lib/leaflet-map-html'
+import { hasForegroundLocationPermission } from '@/lib/location'
+import { openInMaps } from '@/lib/location-share'
 import { useStampSettings } from '@/lib/settings-context'
-import { softVoid } from '@/lib/soft'
 import {
   buildLocationInfoText,
   MAP_STAMP_APPEARANCE,
   MAP_STAMP_SCALE,
+  mapStampAppearance,
   stampReferenceSize,
 } from '@/lib/stamp'
 import { radii, useAppColors } from '@/lib/theme'
 import { useLiveGeoSnapshot } from '@/lib/use-live-geo'
+import { useTabActive } from '@/lib/use-tab-active'
 import { useWindForGeo } from '@/lib/wind'
 
 export default function MapScreen() {
@@ -55,8 +58,19 @@ export default function MapScreen() {
   const wind = useWindForGeo(geo.lat, geo.lon)
   const stampGeo = useMemo(() => ({ ...geo, wind }), [geo, wind])
   const { mode, sticky } = useGeoSource()
+  const active = useTabActive('map')
   const mapRef = useRef<FieldMapHandle>(null)
   const [saving, setSaving] = useState(false)
+  const [locationGranted, setLocationGranted] = useState(true)
+
+  const refreshLocationPermission = useCallback(() => {
+    void hasForegroundLocationPermission().then(setLocationGranted)
+  }, [])
+  useOnAppActive(refreshLocationPermission)
+  useEffect(() => {
+    if (active) refreshLocationPermission()
+  }, [active, refreshLocationPermission])
+
   const padLeft = screenEdgePad(
     insets.left,
     landscape ? SCREEN_PAD : SCREEN_PAD_NARROW
@@ -83,19 +97,21 @@ export default function MapScreen() {
     [stampGeo, settings]
   )
   const canShareLocation = infoText.trim().length > 0
+  const stampAppearance = useMemo(
+    () => mapStampAppearance(settings),
+    [settings]
+  )
   const recenterToken = `${mode}:${sticky != null ? 'aimed' : 'live'}`
 
   const onAimDragEnd = useCallback(
-    (lat: number, lon: number) => {
-      void (async () => {
-        const result = await moveAimedTarget(lat, lon)
-        if (!result.ok) {
-          showError(copy.aim.title, copy.aim.moveFailed)
-          return
-        }
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-        showSuccess(copy.aim.moved, `~${result.sticky.distanceM} m`)
-      })()
+    async (lat: number, lon: number): Promise<boolean> => {
+      const result = moveAimedTarget(lat, lon)
+      if (!result.ok) {
+        showError(copy.aim.title, copy.aim.moveFailed)
+        return false
+      }
+      showSuccess(copy.aim.moved, `~${result.sticky.distanceM} m`)
+      return true
     },
     [
       copy.aim.moved,
@@ -115,15 +131,9 @@ export default function MapScreen() {
   const onOpenMaps = async () => {
     if (geo.lat == null || geo.lon == null) return
     await Haptics.selectionAsync()
-    await softVoid('Open maps failed', async () => {
-      const url = mapsOpenUrl(geo.lat!, geo.lon!)
-      const canOpen = await Linking.canOpenURL(url)
-      if (!canOpen) {
-        showError(copy.map.openInMapsFailed, copy.map.retrySoon)
-        return
-      }
-      await Linking.openURL(url)
-    })
+    if (!(await openInMaps(geo.lat, geo.lon))) {
+      showError(copy.map.openInMapsFailed, copy.map.retrySoon)
+    }
   }
 
   const onSavePhoto = async () => {
@@ -143,9 +153,10 @@ export default function MapScreen() {
         referenceMultiplier: MAP_STAMP_SCALE,
         textColor: MAP_STAMP_APPEARANCE.textColor,
         backgroundColor: MAP_STAMP_APPEARANCE.backgroundColor,
+        backgroundAlpha: stampAppearance.backgroundAlpha,
         shadowColor: MAP_STAMP_APPEARANCE.shadowColor,
+        bottomInsetRatio: MAP_ATTRIBUTION_HEIGHT / Math.max(1, mapSize.height),
       })
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       showSuccess(copy.map.savedPhoto)
     } catch (error) {
       showError(
@@ -236,6 +247,7 @@ export default function MapScreen() {
             <>
               <FieldMap
                 ref={mapRef}
+                active={active}
                 focusLat={focusLat}
                 focusLon={focusLon}
                 liveLat={live.lat}
@@ -250,7 +262,8 @@ export default function MapScreen() {
                 <StampOverlay
                   frameWidth={stampReferenceSize(mapSize.width, mapSize.height)}
                   scale={MAP_STAMP_SCALE}
-                  appearance={MAP_STAMP_APPEARANCE}
+                  appearance={stampAppearance}
+                  bottomInset={MAP_ATTRIBUTION_HEIGHT}
                 />
               ) : null}
             </>
@@ -272,7 +285,7 @@ export default function MapScreen() {
                   textAlign: 'center',
                 }}
               >
-                {copy.map.emptyHint}
+                {locationGranted ? copy.map.waiting : copy.map.emptyHint}
               </Text>
             </View>
           )}

@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
+import { File, Paths } from 'expo-file-system'
+
 import {
   addCapture,
   appendAuditLogEntry,
@@ -280,5 +282,74 @@ describe('corrupt storage recovery', () => {
 
   it('returns null when setting a media asset id for a missing capture', async () => {
     expect(await setCaptureMediaAssetId('missing', 'asset-1')).toBeNull()
+  })
+})
+
+describe('durability', () => {
+  const capturesFile = () => new File(Paths.document, 'aib-captures.v1.json')
+
+  beforeEach(() => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
+    for (const item of Paths.document.list()) {
+      if (item.name.includes('.unreadable-')) item.delete()
+    }
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('keeps every record when captures are added at the same time', async () => {
+    const ids = Array.from({ length: 12 }, (_, index) => `shot-${index}`)
+    await Promise.all(ids.map(id => recordCapture(capture({ id }))))
+    resetStorageCaches()
+    expect((await loadCaptures()).map(item => item.id).sort()).toEqual(
+      [...ids].sort()
+    )
+    expect((await loadAuditLog()).map(item => item.id).sort()).toEqual(
+      [...ids].sort()
+    )
+  })
+
+  it('recovers the pending copy when the main file is unreadable', async () => {
+    await addCapture(capture({ id: 'safe' }))
+    const pending = new File(Paths.document, 'aib-captures.v1.json.tmp')
+    pending.create({ overwrite: true })
+    await pending.write(await capturesFile().text())
+    await capturesFile().write('[{"id":"sa')
+    resetStorageCaches()
+    expect((await loadCaptures()).map(item => item.id)).toEqual(['safe'])
+  })
+
+  it('keeps an unreadable file aside instead of overwriting it', async () => {
+    capturesFile().create({ overwrite: true })
+    await capturesFile().write('[{"id":"broken')
+    await addCapture(capture({ id: 'new' }))
+    const kept = Paths.document
+      .list()
+      .find(item => item.name.startsWith('aib-captures.v1.json.unreadable-'))
+    expect(await (kept as File).text()).toBe('[{"id":"broken')
+  })
+
+  it('skips invalid entries without losing the valid ones', async () => {
+    capturesFile().create({ overwrite: true })
+    await capturesFile().write(
+      JSON.stringify([null, 4, { id: 'x' }, capture({ id: 'ok' })])
+    )
+    expect((await loadCaptures()).map(item => item.id)).toEqual(['ok'])
+  })
+
+  it('follows the iOS container when it moves after an app update', async () => {
+    capturesFile().create({ overwrite: true })
+    await capturesFile().write(
+      JSON.stringify([
+        capture({
+          uri: 'file:///var/mobile/Containers/Data/Application/OLD/Documents/captures/aib-1.jpg',
+        }),
+      ])
+    )
+    expect((await loadCaptures())[0]?.uri).toBe(
+      new File(Paths.document, 'captures', 'aib-1.jpg').uri
+    )
   })
 })

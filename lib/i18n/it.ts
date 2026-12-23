@@ -11,6 +11,8 @@ export const it: TranslationKeys = {
     title: 'Mappa',
     emptyHint:
       'Concedi la posizione per vedere il punto sulla mappa. Puoi comunque scattare senza GPS.',
+    waiting:
+      'In attesa della posizione… Controlla che il GPS sia attivo e di essere all’aperto.',
     noLocation: 'Posizione non disponibile',
     openInMaps: 'Mappe',
     openInMapsFailed: 'Impossibile aprire le mappe.',
@@ -22,6 +24,11 @@ export const it: TranslationKeys = {
     savedPhoto: 'Salvata in Foto',
     savePhotoFailed: 'Impossibile salvare la mappa',
     retrySoon: 'Riprova tra poco.',
+    unavailable:
+      'Mappa non disponibile su questo telefono. Puoi comunque copiare la posizione o aprirla in Mappe.',
+    reload: 'Ricarica la mappa',
+    tilesOffline: 'Sfondo mappa non disponibile. La posizione resta valida.',
+    recenter: 'Centra la mappa',
   },
   permissions: {
     title: 'Permessi',
@@ -52,6 +59,13 @@ export const it: TranslationKeys = {
     zoom: 'Zoom',
     captureFailed: 'Scatto non riuscito',
     captureFailedBody: 'Riprova tra poco.',
+    stampFailedTitle: 'Foto salvata senza timbro',
+    stampFailedBody:
+      'Non è stato possibile stampare i dati sulla foto. Posizione e ora sono nel registro scatti.',
+    unavailable: 'Fotocamera non disponibile',
+    unavailableBody:
+      'Potrebbe essere in uso da un’altra app. Chiudila e riprova.',
+    retry: 'Riprova',
     albumSaveDeniedTitle: 'Salvata solo nell’app',
     albumSaveDeniedBody:
       'Attiva il permesso Foto nelle Impostazioni per copiarla anche nella galleria del telefono.',
@@ -184,6 +198,8 @@ export const it: TranslationKeys = {
   media: {
     permissionDenied:
       'Permesso alla libreria foto negato. Abilitalo nelle Impostazioni del dispositivo.',
+    deleteIncomplete:
+      'Copia ancora nella libreria Foto: la foto resta anche nell’app. Riprova e conferma.',
     shareDialogTitle: 'Condividi da AIB Camera',
     shareTitle: 'AIB Camera',
   },

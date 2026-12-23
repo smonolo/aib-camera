@@ -55,12 +55,18 @@ function DockedTabItem({
         style={{
           width: TAB_BAR.pillWidth,
           height: TAB_BAR.pillHeight,
-          borderRadius: radii.full,
-          backgroundColor: isFocused ? pillColor : 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
+        {isFocused ? (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { borderRadius: radii.full, backgroundColor: pillColor },
+            ]}
+          />
+        ) : null}
         <AppIcon
           name={icon}
           size={TAB_BAR.iconSize}

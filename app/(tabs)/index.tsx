@@ -29,6 +29,7 @@ import {
   openAimTargetSheet,
 } from '@/components/AimTargetControls'
 import { CameraChromeButton } from '@/components/CameraChromeButton'
+import { Button } from '@/components/Button'
 import { PermissionGate } from '@/components/PermissionGate'
 import { StampOverlay } from '@/components/StampOverlay'
 import { useToast } from '@/components/Toast'
@@ -40,8 +41,9 @@ import {
 import { finalizeCapture, resolveCaptureGeo } from '@/lib/capture'
 import { errorMessage } from '@/lib/errors'
 import { fonts } from '@/lib/fonts'
+import { useOnAppActive } from '@/lib/hooks'
 import { useI18n } from '@/lib/i18n/locale-context'
-import { warn } from '@/lib/soft'
+import { softVoid, warn } from '@/lib/soft'
 import { CAMERA, cameraBottomChrome, cameraLetterboxLayout } from '@/lib/layout'
 import { useStampSettings } from '@/lib/settings-context'
 import {
@@ -58,6 +60,7 @@ import {
   type StampSettings,
 } from '@/lib/types'
 import { useCameraZoom } from '@/lib/use-camera-zoom'
+import { useTabActive } from '@/lib/use-tab-active'
 import { createSerialQueue } from '@/lib/util'
 
 export default function CameraScreen() {
@@ -69,7 +72,7 @@ export default function CameraScreen() {
 }
 
 function CameraExperience() {
-  useKeepAwake()
+  const active = useTabActive('index')
   const insets = useSafeAreaInsets()
   const colors = useAppColors()
   const scheme = useAppColorScheme()
@@ -94,6 +97,9 @@ function CameraExperience() {
   const [pendingProcessing, setPendingProcessing] = useState(0)
   const shutterBusyRef = useRef(false)
   const [cameraReady, setCameraReady] = useState(false)
+  const [cameraFailed, setCameraFailed] = useState(false)
+  const [cameraKey, setCameraKey] = useState(0)
+  const previewPaused = useRef(false)
   const [latestCapture, setLatestCapture] = useState<CaptureRecord | null>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
   const shutterFlash = useSharedValue(0)
@@ -261,22 +267,62 @@ function CameraExperience() {
     closeZoomMenu()
   }, [closeZoomMenu, viewport.width, viewport.height])
 
+  const restartCamera = useCallback(() => {
+    previewPaused.current = false
+    setCameraReady(false)
+    setCameraFailed(false)
+    setCameraKey(key => key + 1)
+  }, [])
+
+  useOnAppActive(() => {
+    if (cameraFailed) restartCamera()
+  })
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || shutterBusy) return
+    const camera = cameraRef.current
+    if (!camera) return
+    if (active && previewPaused.current) {
+      previewPaused.current = false
+      void softVoid('Resume preview failed', () => camera.resumePreview())
+    } else if (!active && cameraReady) {
+      previewPaused.current = true
+      setCameraReady(false)
+      void softVoid('Pause preview failed', () => camera.pausePreview())
+    }
+  }, [active, cameraReady, shutterBusy])
+
   const queueCapture = useCallback(
-    (photoUri: string, snap: GeoSnapshot, stampSettings: StampSettings) => {
+    (
+      photoUri: string,
+      pendingSnap: Promise<GeoSnapshot>,
+      stampSettings: StampSettings
+    ) => {
       setPendingProcessing(count => count + 1)
       void enqueue(async () => {
         try {
           setLatestCapture(
-            await finalizeCapture(photoUri, snap, stampSettings, undefined, {
-              onAlbumPermissionDenied: () => {
-                if (warnedAlbumDenied.current) return
-                warnedAlbumDenied.current = true
-                showInfo(
-                  copy.camera.albumSaveDeniedTitle,
-                  copy.camera.albumSaveDeniedBody
-                )
-              },
-            })
+            await finalizeCapture(
+              photoUri,
+              await pendingSnap,
+              stampSettings,
+              undefined,
+              {
+                onStampFailed: () =>
+                  showError(
+                    copy.camera.stampFailedTitle,
+                    copy.camera.stampFailedBody
+                  ),
+                onAlbumPermissionDenied: () => {
+                  if (warnedAlbumDenied.current) return
+                  warnedAlbumDenied.current = true
+                  showInfo(
+                    copy.camera.albumSaveDeniedTitle,
+                    copy.camera.albumSaveDeniedBody
+                  )
+                },
+              }
+            )
           )
         } catch (error) {
           reportCaptureError(error)
@@ -288,8 +334,11 @@ function CameraExperience() {
     [
       copy.camera.albumSaveDeniedBody,
       copy.camera.albumSaveDeniedTitle,
+      copy.camera.stampFailedBody,
+      copy.camera.stampFailedTitle,
       enqueue,
       reportCaptureError,
+      showError,
       showInfo,
     ]
   )
@@ -303,15 +352,13 @@ function CameraExperience() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
 
     try {
-      const snap = await resolveCaptureGeo()
+      const pendingSnap = resolveCaptureGeo()
       const stampSettings = cloneStampSettings(settings)
-      const camera = cameraRef.current
-      if (!camera) return
-      const photo = await takePictureWithFallback(camera)
+      const photo = await takePictureWithFallback(cameraRef.current)
 
       if (!photo?.uri) throw new Error(copy.camera.captureFailed)
 
-      queueCapture(photo.uri, snap, stampSettings)
+      queueCapture(photo.uri, pendingSnap, stampSettings)
     } catch (error) {
       reportCaptureError(error)
     } finally {
@@ -614,15 +661,24 @@ function CameraExperience() {
           backgroundColor: '#000000',
         }}
       >
+        {active ? <KeepAwake /> : null}
         <CameraView
+          key={cameraKey}
           ref={cameraRef}
+          active={Platform.OS === 'ios' ? active : undefined}
           style={{ flex: 1 }}
           facing="back"
           flash={flash}
           zoom={zoom}
           animateShutter={false}
           selectedLens={Platform.OS === 'ios' ? selectedLens : undefined}
+          onMountError={({ message }) => {
+            warn('Camera mount failed', message)
+            setCameraReady(false)
+            setCameraFailed(true)
+          }}
           onCameraReady={() => {
+            setCameraFailed(false)
             setCameraReady(true)
             void refreshLenses()
           }}
@@ -652,6 +708,46 @@ function CameraExperience() {
             letterbox.previewHeight
           )}
         />
+
+        {cameraFailed ? (
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 12,
+              padding: 24,
+              backgroundColor: colors.canvas,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: fonts.semibold,
+                fontSize: 17,
+                color: colors.fg,
+                textAlign: 'center',
+              }}
+            >
+              {copy.camera.unavailable}
+            </Text>
+            <Text
+              style={{
+                fontFamily: fonts.regular,
+                fontSize: 15,
+                lineHeight: 22,
+                color: colors.muted,
+                textAlign: 'center',
+              }}
+            >
+              {copy.camera.unavailableBody}
+            </Text>
+            <Button label={copy.camera.retry} onPress={restartCamera} />
+          </View>
+        ) : null}
       </View>
     </GestureDetector>
   )
@@ -856,6 +952,11 @@ function CameraExperience() {
       ) : null}
     </View>
   )
+}
+
+function KeepAwake() {
+  useKeepAwake()
+  return null
 }
 
 async function takePictureWithFallback(camera: CameraView) {

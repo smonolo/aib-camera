@@ -36,7 +36,6 @@ export default function AimTargetSheet() {
   const { sticky } = useGeoSource()
   const dismiss = useDismissSheet()
   const [distanceText, setDistanceText] = useState('1000')
-  const [locking, setLocking] = useState(false)
 
   const presetLabel = (meters: number): string => {
     if (meters >= 1000 && meters % 1000 === 0) return `${meters / 1000} km`
@@ -53,24 +52,18 @@ export default function AimTargetSheet() {
     return match != null ? String(match) : ''
   }, [distanceText])
 
-  const onLock = useCallback(async () => {
+  const onLock = useCallback(() => {
     if (distance == null) {
       showError(copy.aim.title, copy.aim.badDistance)
       return
     }
-    setLocking(true)
-    try {
-      const result = await lockAimedTarget(distance)
-      if (!result.ok) {
-        showError(copy.aim.title, aimLockErrorMessage(result.reason, copy.aim))
-        return
-      }
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      showSuccess(copy.aim.locked, `~${result.sticky.distanceM} m`)
-      dismiss()
-    } finally {
-      setLocking(false)
+    const result = lockAimedTarget(distance)
+    if (!result.ok) {
+      showError(copy.aim.title, aimLockErrorMessage(result.reason, copy.aim))
+      return
     }
+    showSuccess(copy.aim.locked, `~${result.sticky.distanceM} m`)
+    dismiss()
   }, [copy.aim, dismiss, distance, showError, showSuccess])
 
   const onClear = useCallback(() => {
@@ -153,12 +146,7 @@ export default function AimTargetSheet() {
           </Text>
         </View>
 
-        <Button
-          label={copy.aim.lock}
-          onPress={() => void onLock()}
-          disabled={locking}
-          loading={locking}
-        />
+        <Button label={copy.aim.lock} onPress={onLock} />
 
         {sticky != null ? (
           <Button

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AppState } from 'react-native'
 
 import {
   captureGeoSnapshot,
@@ -13,6 +14,8 @@ import {
 import { warn } from './soft'
 import type { GeoSnapshot } from './types'
 
+type Subscription = { remove: () => void }
+
 type Listener = (geo: GeoSnapshot) => void
 
 type PositionUpdate = Pick<
@@ -23,9 +26,11 @@ type PositionUpdate = Pick<
 let sharedGeo: GeoSnapshot = emptyGeoSnapshot()
 let listeners = new Set<Listener>()
 let refCount = 0
-let positionSub: { remove: () => void } | null = null
-let headingSub: { remove: () => void } | null = null
+let positionSub: Subscription | null = null
+let headingSub: Subscription | null = null
+let appStateSub: Subscription | null = null
 let startGeneration = 0
+let starting = false
 let resolveInitialLocationPrompt: (() => void) | null = null
 let initialLocationPromptPromise = new Promise<void>(resolve => {
   resolveInitialLocationPrompt = resolve
@@ -82,52 +87,109 @@ export function mergePositionUpdate(
   }
 }
 
-function startShared() {
-  const generation = ++startGeneration
-  let active = true
+async function adoptSubscription(
+  generation: number,
+  pending: Promise<Subscription | null>,
+  assign: (subscription: Subscription | null) => void
+): Promise<void> {
+  const subscription = await pending
+  if (generation === startGeneration) assign(subscription)
+  else subscription?.remove()
+}
 
-  void (async () => {
-    try {
-      await ensureForegroundLocationPermission().finally(
-        settleInitialLocationPrompt
-      )
-      if (!active || generation !== startGeneration) return
-
-      const snap = await captureGeoSnapshot({
-        headingHint: sharedGeo.heading,
-        positionTimeoutMs: 5000,
-        skipHeadingFetch: true,
-      })
-      if (!active || generation !== startGeneration) return
-      notify(snap)
-
-      positionSub = await watchPosition(update => {
-        if (!active || generation !== startGeneration) return
+function subscribePosition(
+  generation: number,
+  allowSettingsDialog: boolean
+): Promise<void> {
+  return adoptSubscription(
+    generation,
+    watchPosition(
+      update => {
+        if (generation !== startGeneration) return
         const next = mergePositionUpdate(sharedGeo, update)
-        if (!next) return
-        notify(next)
-      })
-
-      headingSub = await watchHeading(heading => {
-        if (!active || generation !== startGeneration) return
-        notify(mergeHeadingUpdate(sharedGeo, heading))
-      })
-    } catch (error) {
-      warn('Live geo start failed; continuing without GPS', error)
-      if (active && generation === startGeneration) {
-        notify(emptyGeoSnapshot())
-      }
+        if (next) notify(next)
+      },
+      { allowSettingsDialog }
+    ),
+    subscription => {
+      positionSub = subscription
     }
-  })()
+  )
+}
 
-  return () => {
-    active = false
+function subscribeHeading(generation: number): Promise<void> {
+  return adoptSubscription(
+    generation,
+    watchHeading(heading => {
+      if (generation !== startGeneration) return
+      const next = mergeHeadingUpdate(sharedGeo, heading)
+      if (next.heading !== sharedGeo.heading) notify(next)
+    }),
+    subscription => {
+      headingSub = subscription
+    }
+  )
+}
+
+async function seedPosition(generation: number): Promise<void> {
+  const snap = await captureGeoSnapshot({
+    headingHint: sharedGeo.heading,
+    positionTimeoutMs: 5000,
+    skipHeadingFetch: true,
+  })
+  if (generation !== startGeneration || snap.lat == null) return
+  if (sharedGeo.lat != null) return
+  notify({ ...snap, heading: sharedGeo.heading ?? snap.heading })
+}
+
+async function startShared(): Promise<void> {
+  const generation = ++startGeneration
+  starting = true
+  try {
+    const granted = await ensureForegroundLocationPermission().finally(
+      settleInitialLocationPrompt
+    )
+    if (!granted || generation !== startGeneration) return
+    await Promise.all([
+      subscribeHeading(generation),
+      subscribePosition(generation, true),
+      seedPosition(generation),
+    ])
+  } catch (error) {
+    warn('Live geo start failed; continuing without GPS', error)
+  } finally {
+    if (generation === startGeneration) starting = false
   }
 }
 
-function stopShared(cancelStart: () => void) {
-  cancelStart()
+export async function resumeLiveGeo(): Promise<void> {
+  if (refCount === 0 || starting) return
+  if (positionSub && headingSub) return
+  const generation = startGeneration
+  starting = true
+  try {
+    await Promise.all([
+      headingSub ? null : subscribeHeading(generation),
+      positionSub ? null : subscribePosition(generation, false),
+    ])
+  } catch (error) {
+    warn('Live geo resume failed', error)
+  } finally {
+    if (generation === startGeneration) starting = false
+  }
+}
+
+function watchAppState() {
+  appStateSub ??= AppState.addEventListener('change', state => {
+    if (state === 'active') void resumeLiveGeo()
+  })
+}
+
+function stopShared() {
+  appStateSub?.remove()
+  appStateSub = null
   startGeneration += 1
+  starting = false
   positionSub?.remove()
   positionSub = null
   headingSub?.remove()
@@ -162,7 +224,7 @@ export function applyHeadingOrientationOffset(offset: number): void {
 }
 
 export function resetLiveGeoForTests(next?: GeoSnapshot): void {
-  stopShared(() => {})
+  stopShared()
   sharedGeo = next ?? emptyGeoSnapshot()
   listeners = new Set()
   refCount = 0
@@ -178,9 +240,9 @@ export function useLiveGeoSnapshot(): GeoSnapshot {
     listeners.add(setGeo)
     refCount += 1
 
-    let cancelStart = () => {}
     if (refCount === 1) {
-      cancelStart = startShared()
+      watchAppState()
+      void startShared()
     } else {
       setGeo(sharedGeo)
     }
@@ -189,7 +251,7 @@ export function useLiveGeoSnapshot(): GeoSnapshot {
       listeners.delete(setGeo)
       refCount -= 1
       if (refCount === 0) {
-        stopShared(cancelStart)
+        stopShared()
       }
     }
   }, [])

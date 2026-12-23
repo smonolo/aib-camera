@@ -11,6 +11,7 @@ import {
   type CaptureRecord,
   type StampSettings,
 } from './types'
+import { createSerialQueue } from './util'
 
 const SETTINGS_KEY = 'aib-camera.settings.v1'
 const CAPTURES_KEY = 'aib-camera.captures.v1'
@@ -40,8 +41,10 @@ type WindCacheEntry = {
   savedAt: number
 }
 
-let capturesCache: CaptureRecord[] | null = null
-let auditLogCache: AuditLogEntry[] | null = null
+let capturesCache: Promise<CaptureRecord[]> | null = null
+let auditLogCache: Promise<AuditLogEntry[]> | null = null
+const enqueueCaptures = createSerialQueue()
+const enqueueAuditLog = createSerialQueue()
 let geocodeCacheMemory: GeocodeCacheEntry[] | null = null
 let windCacheMemory: WindCacheEntry[] | null = null
 
@@ -54,7 +57,12 @@ export function resetStorageCaches(): void {
 }
 
 export function clearStorageFilesForTests(): void {
-  for (const filename of [CAPTURES_FILE, AUDIT_LOG_FILE]) {
+  for (const filename of [
+    CAPTURES_FILE,
+    AUDIT_LOG_FILE,
+    pendingFilename(CAPTURES_FILE),
+    pendingFilename(AUDIT_LOG_FILE),
+  ]) {
     const file = documentJsonFile(filename)
     try {
       if (file?.exists && typeof file.delete === 'function') {
@@ -80,9 +88,9 @@ function sortByTakenAtDesc<T extends { id?: string; takenAt: string }>(
   })
 }
 
-function normalizeAuditLogEntry(
-  raw: Partial<AuditLogEntry>
-): AuditLogEntry | null {
+function normalizeAuditLogEntry(item: unknown): AuditLogEntry | null {
+  if (item == null || typeof item !== 'object') return null
+  const raw = item as Partial<AuditLogEntry>
   if (typeof raw.id !== 'string' || !raw.id.trim()) return null
   if (typeof raw.takenAt !== 'string' || !raw.takenAt.trim()) return null
   return {
@@ -101,12 +109,26 @@ function isLegacyVideoRecord(raw: unknown): boolean {
   )
 }
 
-function normalizeCaptureRecord(
-  raw: Partial<CaptureRecord> & Pick<CaptureRecord, 'id' | 'uri' | 'takenAt'>
-): CaptureRecord {
+function rebaseCaptureUri(uri: string): string {
+  const filename = /\/Documents\/captures\/([^/]+)$/.exec(uri)?.[1]
+  if (!filename) return uri
+  try {
+    return new File(Paths.document, 'captures', decodeURIComponent(filename))
+      .uri
+  } catch {
+    return uri
+  }
+}
+
+function normalizeCaptureRecord(item: unknown): CaptureRecord | null {
+  if (item == null || typeof item !== 'object') return null
+  const raw = item as Partial<CaptureRecord>
+  if (typeof raw.id !== 'string' || !raw.id) return null
+  if (typeof raw.uri !== 'string' || !raw.uri) return null
+  if (typeof raw.takenAt !== 'string') return null
   return {
     id: raw.id,
-    uri: raw.uri,
+    uri: rebaseCaptureUri(raw.uri),
     mediaLibraryAssetId:
       typeof raw.mediaLibraryAssetId === 'string' && raw.mediaLibraryAssetId
         ? raw.mediaLibraryAssetId
@@ -170,46 +192,68 @@ function documentJsonFile(filename: string): File | null {
   }
 }
 
+function pendingFilename(filename: string): string {
+  return `${filename}.tmp`
+}
+
 async function writeDocumentJson(
   filename: string,
   json: string
 ): Promise<boolean> {
-  const file = documentJsonFile(filename)
-  if (!file || typeof file.write !== 'function') return false
+  const target = documentJsonFile(filename)
+  const pending = documentJsonFile(pendingFilename(filename))
+  if (!target || !pending) return false
   try {
-    if (typeof file.create === 'function') {
-      file.create({ overwrite: true })
-    }
-    await file.write(json)
-    return Boolean(file.exists)
-  } catch {
+    pending.create({ overwrite: true })
+    await pending.write(json)
+    await pending.move(target, { overwrite: true })
+    return true
+  } catch (error) {
+    warn(`Write ${filename} failed`, error)
     return false
+  }
+}
+
+async function readDocumentJson(filename: string): Promise<unknown[] | null> {
+  const file = documentJsonFile(filename)
+  try {
+    if (!file?.exists) return null
+    const parsed = JSON.parse(await file.text()) as unknown
+    return Array.isArray(parsed) ? parsed : null
+  } catch (error) {
+    warn(`Read ${filename} failed`, error)
+    return null
+  }
+}
+
+async function preserveUnreadableFile(filename: string): Promise<void> {
+  const file = documentJsonFile(filename)
+  const backup = documentJsonFile(`${filename}.unreadable-${Date.now()}`)
+  try {
+    if (file?.exists && backup) await file.copy(backup)
+  } catch (error) {
+    warn(`Preserve ${filename} failed`, error)
   }
 }
 
 async function readPersistentJsonArray(
   filename: string,
   legacyKey: string
-): Promise<unknown[] | null> {
-  const file = documentJsonFile(filename)
-  if (file && file.exists && typeof file.text === 'function') {
-    try {
-      const raw = await file.text()
-      if (raw) {
-        const parsed = JSON.parse(raw) as unknown
-        if (Array.isArray(parsed)) return parsed
-      }
-    } catch {}
+): Promise<unknown[]> {
+  let stored = await readDocumentJson(filename)
+  if (stored == null) {
+    await preserveUnreadableFile(filename)
+    stored = await readDocumentJson(pendingFilename(filename))
   }
 
   const legacy = await readJsonArray(legacyKey)
-  if (legacy != null) {
-    const migrated = await writeDocumentJson(filename, JSON.stringify(legacy))
-    if (migrated) {
-      void AsyncStorage.removeItem(legacyKey).catch(() => {})
-    }
+  if (legacy == null) return stored ?? []
+
+  const merged = [...legacy, ...(stored ?? [])]
+  if (await writeDocumentJson(filename, JSON.stringify(merged))) {
+    void AsyncStorage.removeItem(legacyKey).catch(() => {})
   }
-  return legacy
+  return merged
 }
 
 async function writePersistentJsonArray(
@@ -219,9 +263,7 @@ async function writePersistentJsonArray(
   label: string
 ): Promise<void> {
   const json = JSON.stringify(items)
-  if (await writeDocumentJson(filename, json)) {
-    return
-  }
+  if (await writeDocumentJson(filename, json)) return
   try {
     await AsyncStorage.setItem(legacyKey, json)
   } catch (error) {
@@ -229,71 +271,72 @@ async function writePersistentJsonArray(
   }
 }
 
-export async function loadCaptures(): Promise<CaptureRecord[]> {
-  if (capturesCache) return capturesCache
+function normalizeList<T extends { id: string; takenAt: string }>(
+  items: unknown[],
+  normalize: (item: unknown) => T | null
+): T[] {
+  const byId = new Map<string, T>()
+  for (const item of items) {
+    const record = normalize(item)
+    if (record && !byId.has(record.id)) byId.set(record.id, record)
+  }
+  return sortByTakenAtDesc([...byId.values()])
+}
 
-  const parsed = await readPersistentJsonArray(CAPTURES_FILE, CAPTURES_KEY)
-  capturesCache =
-    parsed == null
-      ? []
-      : sortByTakenAtDesc(
-          parsed
-            .filter(item => !isLegacyVideoRecord(item))
-            .map(item =>
-              normalizeCaptureRecord(
-                item as Partial<CaptureRecord> &
-                  Pick<CaptureRecord, 'id' | 'uri' | 'takenAt'>
-              )
-            )
-        )
+export function loadCaptures(): Promise<CaptureRecord[]> {
+  capturesCache ??= readPersistentJsonArray(CAPTURES_FILE, CAPTURES_KEY).then(
+    items =>
+      normalizeList(
+        items.filter(item => !isLegacyVideoRecord(item)),
+        normalizeCaptureRecord
+      )
+  )
   return capturesCache
 }
 
-async function saveCaptures(captures: CaptureRecord[]): Promise<void> {
-  capturesCache = sortByTakenAtDesc(captures)
-  await writePersistentJsonArray(
-    CAPTURES_FILE,
-    CAPTURES_KEY,
-    capturesCache,
-    'Captures save failed'
-  )
+function updateCaptures(
+  change: (existing: CaptureRecord[]) => CaptureRecord[]
+): Promise<CaptureRecord[]> {
+  return enqueueCaptures(async () => {
+    const existing = await loadCaptures()
+    const changed = change(existing)
+    if (changed === existing) return existing
+    const next = sortByTakenAtDesc(changed)
+    capturesCache = Promise.resolve(next)
+    await writePersistentJsonArray(
+      CAPTURES_FILE,
+      CAPTURES_KEY,
+      next,
+      'Captures save failed'
+    )
+    return next
+  })
 }
 
-export async function addCapture(
-  record: CaptureRecord
-): Promise<CaptureRecord[]> {
-  const existing = await loadCaptures()
-  const next = [record, ...existing]
-  await saveCaptures(next)
-  return next
+export function addCapture(record: CaptureRecord): Promise<CaptureRecord[]> {
+  return updateCaptures(existing => [record, ...existing])
 }
 
 export async function removeCaptures(ids: string[]): Promise<CaptureRecord[]> {
   if (ids.length === 0) return loadCaptures()
   const remove = new Set(ids)
-  const existing = await loadCaptures()
-  const next = existing.filter(item => !remove.has(item.id))
-  await saveCaptures(next)
-  return next
+  return updateCaptures(existing =>
+    existing.filter(item => !remove.has(item.id))
+  )
 }
 
 export async function setCaptureMediaAssetId(
   id: string,
   mediaLibraryAssetId: string
 ): Promise<CaptureRecord | null> {
-  const existing = await loadCaptures()
-  const index = existing.findIndex(item => item.id === id)
-  if (index < 0) return null
-
-  const current = existing[index]!
-  const nextRecord: CaptureRecord = {
-    ...current,
-    mediaLibraryAssetId,
-  }
-  const next = [...existing]
-  next[index] = nextRecord
-  await saveCaptures(next)
-  return nextRecord
+  const next = await updateCaptures(existing =>
+    existing.some(item => item.id === id)
+      ? existing.map(item =>
+          item.id === id ? { ...item, mediaLibraryAssetId } : item
+        )
+      : existing
+  )
+  return next.find(item => item.id === id) ?? null
 }
 
 export async function getCapture(id: string): Promise<CaptureRecord | null> {
@@ -306,39 +349,29 @@ export async function getLatestCapture(): Promise<CaptureRecord | null> {
   return existing[0] ?? null
 }
 
-export async function loadAuditLog(): Promise<AuditLogEntry[]> {
-  if (auditLogCache) return auditLogCache
-
-  const parsed = await readPersistentJsonArray(AUDIT_LOG_FILE, AUDIT_LOG_KEY)
-  auditLogCache =
-    parsed == null
-      ? []
-      : sortByTakenAtDesc(
-          (parsed as Partial<AuditLogEntry>[])
-            .map(normalizeAuditLogEntry)
-            .filter((entry): entry is AuditLogEntry => entry != null)
-        )
+export function loadAuditLog(): Promise<AuditLogEntry[]> {
+  auditLogCache ??= readPersistentJsonArray(AUDIT_LOG_FILE, AUDIT_LOG_KEY).then(
+    items => normalizeList(items, normalizeAuditLogEntry)
+  )
   return auditLogCache
 }
 
-async function saveAuditLog(entries: AuditLogEntry[]): Promise<void> {
-  auditLogCache = sortByTakenAtDesc(entries)
-  await writePersistentJsonArray(
-    AUDIT_LOG_FILE,
-    AUDIT_LOG_KEY,
-    auditLogCache,
-    'Audit log save failed'
-  )
-}
-
-export async function appendAuditLogEntry(
+export function appendAuditLogEntry(
   entry: AuditLogEntry
 ): Promise<AuditLogEntry[]> {
-  const existing = await loadAuditLog()
-  if (existing.some(item => item.id === entry.id)) return existing
-  const next = [entry, ...existing]
-  await saveAuditLog(next)
-  return next
+  return enqueueAuditLog(async () => {
+    const existing = await loadAuditLog()
+    if (existing.some(item => item.id === entry.id)) return existing
+    const next = sortByTakenAtDesc([entry, ...existing])
+    auditLogCache = Promise.resolve(next)
+    await writePersistentJsonArray(
+      AUDIT_LOG_FILE,
+      AUDIT_LOG_KEY,
+      next,
+      'Audit log save failed'
+    )
+    return next
+  })
 }
 
 export async function recordCapture(record: CaptureRecord): Promise<void> {

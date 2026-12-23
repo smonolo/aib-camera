@@ -122,7 +122,7 @@ describe('lockAimedTarget', () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live({ heading: 90 }))
     mockReverseGeocodeCoords.mockResolvedValue('Punto stimato')
 
-    const result = await lockAimedTarget(200)
+    const result = lockAimedTarget(200)
     expect(result.ok).toBe(true)
     if (!result.ok) return
 
@@ -131,7 +131,7 @@ describe('lockAimedTarget', () => {
     expect(result.sticky.lon).toBeCloseTo(expected.lon, 6)
     expect(result.sticky.distanceM).toBe(200)
     expect(result.sticky.lockedHeading).toBe(90)
-    expect(result.sticky.address).toBe('Punto stimato')
+    expect(result.sticky.address).toBeNull()
     expect(
       haversineMeters(45.4642, 9.19, result.sticky.lat, result.sticky.lon)
     ).toBeCloseTo(200, 0)
@@ -140,6 +140,8 @@ describe('lockAimedTarget', () => {
       mode: 'target',
       sticky: result.sticky,
     })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(getGeoSourceState().sticky?.address).toBe('Punto stimato')
     expect(mockReverseGeocodeCoords).toHaveBeenCalledWith(
       result.sticky.lat,
       result.sticky.lon
@@ -157,7 +159,7 @@ describe('lockAimedTarget', () => {
     mockGetSharedGeoSnapshot.mockReturnValue(
       live({ lat: null, lon: null, heading: 90 })
     )
-    await expect(lockAimedTarget(100)).resolves.toEqual({
+    expect(lockAimedTarget(100)).toEqual({
       ok: false,
       reason: 'no_gps',
     })
@@ -166,7 +168,7 @@ describe('lockAimedTarget', () => {
 
   it('soft-fails without heading', async () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live({ heading: null }))
-    await expect(lockAimedTarget(100)).resolves.toEqual({
+    expect(lockAimedTarget(100)).toEqual({
       ok: false,
       reason: 'no_heading',
     })
@@ -174,11 +176,11 @@ describe('lockAimedTarget', () => {
 
   it('soft-fails on bad distance', async () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live())
-    await expect(lockAimedTarget(0)).resolves.toEqual({
+    expect(lockAimedTarget(0)).toEqual({
       ok: false,
       reason: 'bad_distance',
     })
-    await expect(lockAimedTarget(-5)).resolves.toEqual({
+    expect(lockAimedTarget(-5)).toEqual({
       ok: false,
       reason: 'bad_distance',
     })
@@ -186,7 +188,7 @@ describe('lockAimedTarget', () => {
 
   it('locks distances beyond the former 50 km cap', async () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live())
-    const result = await lockAimedTarget(50_001)
+    const result = lockAimedTarget(50_001)
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.sticky.distanceM).toBe(50_001)
@@ -196,11 +198,33 @@ describe('lockAimedTarget', () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live({ heading: 0 }))
     mockReverseGeocodeCoords.mockResolvedValue(null)
 
-    const result = await lockAimedTarget(100)
+    const result = lockAimedTarget(100)
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.sticky.address).toBeNull()
     expect(getGeoSourceState().mode).toBe('target')
+  })
+})
+
+describe('late place names', () => {
+  it('does not apply a slow place name to a newer target', async () => {
+    mockGetSharedGeoSnapshot.mockReturnValue(live({ heading: 90 }))
+    let resolveFirst: (value: string) => void = () => {}
+    mockReverseGeocodeCoords
+      .mockReturnValueOnce(
+        new Promise<string>(resolve => {
+          resolveFirst = resolve
+        })
+      )
+      .mockResolvedValue(null)
+
+    lockAimedTarget(200)
+    lockAimedTarget(5000)
+    resolveFirst('Vecchio punto')
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    expect(getGeoSourceState().sticky?.distanceM).toBe(5000)
+    expect(getGeoSourceState().sticky?.address).toBeNull()
   })
 })
 
@@ -210,7 +234,7 @@ describe('moveAimedTarget', () => {
     mockReverseGeocodeCoords.mockResolvedValue('Trascinato')
     const dest = destinationPoint(45.4642, 9.19, 45, 250)
 
-    const result = await moveAimedTarget(dest.lat, dest.lon)
+    const result = moveAimedTarget(dest.lat, dest.lon)
     expect(result.ok).toBe(true)
     if (!result.ok) return
 
@@ -218,13 +242,14 @@ describe('moveAimedTarget', () => {
     expect(result.sticky.lon).toBeCloseTo(dest.lon, 6)
     expect(result.sticky.distanceM).toBe(250)
     expect(result.sticky.lockedHeading).toBeCloseTo(45, 0)
-    expect(result.sticky.address).toBe('Trascinato')
     expect(getGeoSourceState().mode).toBe('target')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(getGeoSourceState().sticky?.address).toBe('Trascinato')
   })
 
   it('soft-fails without GPS', async () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live({ lat: null, lon: null }))
-    await expect(moveAimedTarget(45.5, 9.2)).resolves.toEqual({
+    expect(moveAimedTarget(45.5, 9.2)).toEqual({
       ok: false,
       reason: 'no_gps',
     })
@@ -232,7 +257,7 @@ describe('moveAimedTarget', () => {
 
   it('soft-fails when dropped on the observer', async () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live())
-    await expect(moveAimedTarget(45.4642, 9.19)).resolves.toEqual({
+    expect(moveAimedTarget(45.4642, 9.19)).toEqual({
       ok: false,
       reason: 'bad_distance',
     })
@@ -240,13 +265,11 @@ describe('moveAimedTarget', () => {
 
   it('soft-fails on non-finite drop coords', async () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live())
-    await expect(moveAimedTarget(Number.NaN, 9.2)).resolves.toEqual({
+    expect(moveAimedTarget(Number.NaN, 9.2)).toEqual({
       ok: false,
       reason: 'bad_distance',
     })
-    await expect(
-      moveAimedTarget(45.5, Number.POSITIVE_INFINITY)
-    ).resolves.toEqual({
+    expect(moveAimedTarget(45.5, Number.POSITIVE_INFINITY)).toEqual({
       ok: false,
       reason: 'bad_distance',
     })
@@ -255,7 +278,7 @@ describe('moveAimedTarget', () => {
   it('accepts drops beyond the former 50 km cap', async () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live())
     const far = destinationPoint(45.4642, 9.19, 0, 60_000)
-    const result = await moveAimedTarget(far.lat, far.lon)
+    const result = moveAimedTarget(far.lat, far.lon)
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.sticky.distanceM).toBe(60_000)
@@ -266,14 +289,14 @@ describe('moveAimedTarget', () => {
     resetGeoSourceForTests({ mode: 'me', sticky: null })
     mockGetSharedGeoSnapshot.mockReturnValue(live())
     const dest = destinationPoint(45.4642, 9.19, 180, 100)
-    const result = await moveAimedTarget(dest.lat, dest.lon)
+    const result = moveAimedTarget(dest.lat, dest.lon)
     expect(result.ok).toBe(true)
     expect(getGeoSourceState().mode).toBe('target')
   })
 
   it('soft-fails when only longitude is missing', async () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live({ lon: null }))
-    await expect(moveAimedTarget(45.5, 9.2)).resolves.toEqual({
+    expect(moveAimedTarget(45.5, 9.2)).toEqual({
       ok: false,
       reason: 'no_gps',
     })
@@ -438,7 +461,7 @@ describe('lockAimedTarget presets', () => {
     mockGetSharedGeoSnapshot.mockReturnValue(live({ heading: 45 }))
     for (const distance of [1000, 2000, 5000, 10000] as const) {
       resetGeoSourceForTests()
-      const result = await lockAimedTarget(distance)
+      const result = lockAimedTarget(distance)
       expect(result.ok).toBe(true)
       if (!result.ok) return
       expect(result.sticky.distanceM).toBe(distance)
@@ -452,7 +475,7 @@ describe('lockAimedTarget presets', () => {
     mockGetSharedGeoSnapshot.mockReturnValue(
       live({ lat: null, lon: 9.19, heading: 90 })
     )
-    await expect(lockAimedTarget(100)).resolves.toEqual({
+    expect(lockAimedTarget(100)).toEqual({
       ok: false,
       reason: 'no_gps',
     })

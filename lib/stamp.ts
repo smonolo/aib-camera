@@ -423,6 +423,15 @@ export const MAP_STAMP_APPEARANCE = {
   shadowColor: 'rgba(255,255,255,0.9)',
 } as const
 
+const MAP_STAMP_MIN_ALPHA = 0.75
+
+export function mapStampAppearance(settings: StampSettings) {
+  return {
+    ...MAP_STAMP_APPEARANCE,
+    backgroundAlpha: Math.max(MAP_STAMP_MIN_ALPHA, settings.opacity),
+  }
+}
+
 export function stampReferenceSize(width: number, height: number): number {
   return Math.max(1, Math.min(width, height))
 }
@@ -437,7 +446,7 @@ export function stampLayoutMetrics(
   options?: StampLayoutOptions
 ) {
   const scale = Math.max(referenceWidth / 1080, options?.minScale ?? 0)
-  const fontSize = Math.round(stampFontPx(settings) * scale * 1.85)
+  const fontSize = Math.max(1, Math.round(stampFontPx(settings) * scale * 1.85))
   const lineGap = Math.round(fontSize * 0.32)
   const edgePad = Math.round(CAMERA.framePad * scale)
   const boxPadX = Math.round(22 * scale)

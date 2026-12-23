@@ -5,6 +5,7 @@ import {
   getPermissionsAsync,
   requestPermissionsAsync,
 } from 'expo-media-library'
+import { Platform } from 'react-native'
 
 import { APP_NAME } from './config'
 import { t } from './i18n'
@@ -46,6 +47,13 @@ export class PhotosPermissionDeniedError extends Error {
   }
 }
 
+export class PhotosDeleteIncompleteError extends Error {
+  constructor() {
+    super(t().media.deleteIncomplete)
+    this.name = 'PhotosDeleteIncompleteError'
+  }
+}
+
 export async function saveToAibAlbum(uri: string): Promise<string> {
   const granted = await ensureMediaLibraryPermission(false)
   if (!granted) {
@@ -61,24 +69,44 @@ export async function saveToAibAlbum(uri: string): Promise<string> {
   } catch {}
 
   const asset = await Asset.create(uri)
-  await Album.create(ALBUM_NAME, [asset], false)
+  try {
+    await Album.create(ALBUM_NAME, [asset], true)
+  } catch (error) {
+    warn('Photos album creation failed', error)
+  }
   return asset.id
+}
+
+async function isAssetInLibrary(id: string): Promise<boolean> {
+  try {
+    const asset = new Asset(id)
+    if (Platform.OS === 'android') {
+      return new File(await asset.getUri()).exists
+    }
+    await asset.getFilename()
+    return true
+  } catch {
+    return false
+  }
 }
 
 export async function deleteMediaLibraryAssets(
   assetIds: Array<string | null | undefined>
-): Promise<void> {
+): Promise<string[]> {
   const unique = uniqueStrings(assetIds)
-  if (unique.length === 0) return
+  if (unique.length === 0) return []
 
   const granted = await ensureMediaLibraryPermission(false)
-  if (!granted) return
+  if (!granted) throw new PhotosPermissionDeniedError()
 
   try {
     await Asset.delete(unique.map(id => new Asset(id)))
   } catch (error) {
     warn('Media library delete failed', error)
   }
+
+  const present = await Promise.all(unique.map(isAssetInLibrary))
+  return unique.filter((_, index) => present[index])
 }
 
 export async function deleteLocalPhotoFiles(
@@ -102,15 +130,24 @@ export async function deleteCaptures(ids: string[]): Promise<CaptureRecord[]> {
   const doomed = existing.filter(item => remove.has(item.id))
   if (doomed.length === 0) return existing
 
+  const remaining = new Set(
+    await deleteMediaLibraryAssets(doomed.map(item => item.mediaLibraryAssetId))
+  )
+  const removable = doomed.filter(
+    item =>
+      item.mediaLibraryAssetId == null ||
+      !remaining.has(item.mediaLibraryAssetId)
+  )
+
   logRejected(
     'deleteCaptures step failed',
     await Promise.allSettled([
-      deleteMediaLibraryAssets(doomed.map(item => item.mediaLibraryAssetId)),
-      deleteLocalPhotoFiles(doomed.map(item => item.uri)),
-      removeCaptures(ids),
+      deleteLocalPhotoFiles(removable.map(item => item.uri)),
+      removeCaptures(removable.map(item => item.id)),
     ])
   )
 
+  if (removable.length < doomed.length) throw new PhotosDeleteIncompleteError()
   return loadCaptures()
 }
 

@@ -8,7 +8,7 @@ Independent, unofficial field camera for **Antincendio Boschivo (AIB)** and wild
 
 Bundle IDs: `dev.smnl.aibcamera` ([smnl.dev](https://smnl.dev)) · UI languages: Italian (default) and English · Timezone on stamps: `Europe/Rome`
 
-User-facing version: `1.3.2` · iOS `buildNumber`: `25` · Android `versionCode`: `16` (bump iOS `buildNumber` before each App Store upload; bump Android `versionCode` when shipping Play)
+User-facing version: `1.4.0` · iOS `buildNumber`: `25` · Android `versionCode`: `16` (bump iOS `buildNumber` before each App Store upload; bump Android `versionCode` when shipping Play)
 
 Privacy policy source: [PRIVACY.md](./PRIVACY.md) — host at the URL in `app.json` → `extra.privacyPolicyUrl` before store submission (required by Apple/Google).
 
@@ -29,10 +29,10 @@ Public changelog (markdown-backed on the marketing site): [aib.smnl.dev/camera/c
 - UI language: Italian (default) or English, switchable in Settings (stored on device)
 - App theme: System (default, synced with OS), Light, or Dark, switchable in Settings (stored on device)
 - Locality-first place labels + persistent geocode cache for offline reuse
-- **Map tab:** non-scrolling flex layout so the live map of the effective point (Me or Aimed) fills available height without scroll-gesture conflicts; always-light OpenTopoMap tiles via Leaflet in a WebView on **iOS and Android** (no Google Maps SDK / API key / billing) with the same live stamp overlay as Camera; **Copy** stamp info, **Maps**, and **Save as photo** (map + pins + stamped coords into the in-app gallery / capture log, same path as Camera). Returning to the tab calls Leaflet `invalidateSize`, and renderer kills automatically remount the WebView. Aimed red pin is draggable — drop updates locked coords and distance from your GPS
+- **Map tab:** non-scrolling flex layout so the live map of the effective point (Me or Aimed) fills available height without scroll-gesture conflicts; always-light OpenTopoMap tiles via Leaflet in a WebView on **iOS and Android** (no Google Maps SDK / API key / billing) with the same live stamp overlay as Camera; **Copy** stamp info, **Maps**, and **Save as photo** (map + pins + stamped coords into the in-app gallery / capture log, same path as Camera). Leaflet is bundled in the app (no CDN), so position and pins show offline with a “map background unavailable” notice. Links inside the map are blocked. Returning to the tab calls Leaflet `invalidateSize`; renderer kills remount the WebView, and after repeated failures a **Reload map** button appears. Aimed red pin is draggable — drop updates locked coords and distance from your GPS
 - In-app gallery (source of truth, 3-column day grid in portrait / 5 in landscape; newest day first, newest→oldest within each day) + optional Photos album «AIB Camera»; open a photo for the **viewer** (swipe or bottom filmstrip, share/delete current)
 - Recent-capture thumbnail left of the shutter (opens the viewer). On the right: zoom button (opens zoom menu).
-- Deleting from the app also removes the copy in Photos when available; capture log stays
+- Deleting from the app also removes the copy in Photos; if the system refuses that removal (declined confirmation, no Photos permission), the photo stays in both places; capture log stays
 - System share sheet (WhatsApp, Mail, …) for JPEG
 - Camera required; GPS and Photos library optional — shutter still works without them or cell coverage
 
@@ -74,7 +74,7 @@ npm run smoke-checklist   # prints the device QA checklist
 - Reverse geocode is time-bounded; the place label stays sticky until you move ~600 m (avoids flipping between neighboring towns on a highway); on failure the app uses the nearest cached place (~2.5 km). Same behavior on iOS and Android.
 - Live compass heading is accuracy-gated and lightly smoothed (iOS and Android) so portrait magnetometer jitter does not thrash the HUD/stamp degrees. Screen-orientation compensation keeps the stamped direction aligned with the camera when rotating into landscape.
 - Save always persists to the in-app gallery; the system Photos album is best-effort.
-- Deleting a photo removes it from the in-app gallery and, when possible, from the system Photos album and local file; the capture log is not cleared.
+- Deleting a photo removes it from the in-app gallery, the system Photos album and the local file; if the Photos copy can’t be removed, the photo stays in the app too and a message explains why; the capture log is not cleared.
 - EXIF write is best-effort (skipped if the native module is missing); stamp, gallery, and capture log still succeed.
 - The capture log is append-only locally and is not cleared when photos are deleted from the gallery; CSV export is offline via the system share sheet and includes the install ID.
 - Settings: choose **Language** (Italiano / English; default Italian); tap **Version** or **Install ID** to copy the value; stamp configuration opens from Camera or Map (full-height `AppSheet`, not the Settings tab).
@@ -88,11 +88,13 @@ Target floor: **Android 7+ (API 24)** and **iOS 16.4+** (Expo SDK 58). Non-criti
 | Area                                | Fallback when unavailable                                 |
 | ----------------------------------- | --------------------------------------------------------- |
 | GPS / compass / geocode             | Stamp shows clear “unavailable” copy; shutter still fires |
-| Stamp compositing (Skia)            | Unstamped JPEG is kept in the in-app gallery              |
+| Stamp compositing (Skia)            | Unstamped JPEG is kept and the user is told               |
+| Camera busy / fails to start        | Message with **Try again**; retried on app resume         |
+| Map tiles / WebView renderer        | Pins stay visible with a notice; reload button            |
 | EXIF native module                  | Skipped; photo + gallery + capture log still succeed      |
 | Photos library                      | In-app gallery only                                       |
 | Custom Geist fonts                  | System typefaces                                          |
-| Haptics / clipboard / share helpers | Silent no-op or RN `Share` fallback                       |
+| Haptics / clipboard / share helpers | Silent no-op, or an error message if sharing fails        |
 | Capture at full JPEG quality        | Retry at lower quality without shutter sound              |
 | AsyncStorage writes                 | In-memory state kept for the session; warn and continue   |
 | Tab bar blur (Android API < 31)     | Opaque dark wash only (no `BlurView` / blur target)       |

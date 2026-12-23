@@ -11,6 +11,8 @@ export const en: TranslationKeys = {
     title: 'Map',
     emptyHint:
       'Allow location to see the point on the map. You can still shoot without GPS.',
+    waiting:
+      'Waiting for your position… Check that GPS is on and that you’re outdoors.',
     noLocation: 'Location unavailable',
     openInMaps: 'Maps',
     openInMapsFailed: 'Couldn’t open Maps.',
@@ -22,6 +24,11 @@ export const en: TranslationKeys = {
     savedPhoto: 'Saved to Photos',
     savePhotoFailed: 'Couldn’t save the map',
     retrySoon: 'Try again shortly.',
+    unavailable:
+      'The map isn’t available on this phone. You can still copy your position or open it in Maps.',
+    reload: 'Reload map',
+    tilesOffline: 'Map background unavailable. The position is still valid.',
+    recenter: 'Center the map',
   },
   permissions: {
     title: 'Permissions',
@@ -52,6 +59,12 @@ export const en: TranslationKeys = {
     zoom: 'Zoom',
     captureFailed: 'Couldn’t take the photo',
     captureFailedBody: 'Try again in a moment.',
+    stampFailedTitle: 'Photo saved without a stamp',
+    stampFailedBody:
+      'We couldn’t print the details on the photo. Position and time are in the capture log.',
+    unavailable: 'Camera unavailable',
+    unavailableBody: 'Another app may be using it. Close it and try again.',
+    retry: 'Try again',
     albumSaveDeniedTitle: 'Saved in app only',
     albumSaveDeniedBody:
       'Enable Photos permission in Settings to also keep a copy in your phone gallery.',
@@ -184,6 +197,8 @@ export const en: TranslationKeys = {
   media: {
     permissionDenied:
       'Photo library access was denied. Enable it in system Settings.',
+    deleteIncomplete:
+      'The copy is still in your Photos library, so the photo stays in the app too. Try again and confirm.',
     shareDialogTitle: 'Share from AIB Camera',
     shareTitle: 'AIB Camera',
   },

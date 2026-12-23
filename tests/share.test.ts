@@ -63,24 +63,18 @@ describe('shareFile', () => {
     })
   })
 
-  it('falls back to Share on Android when expo-sharing throws', async () => {
+  it('reports the failure on Android instead of sharing a file path as text', async () => {
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
       value: 'android',
     })
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    ;(Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(true)
     ;(Sharing.shareAsync as jest.Mock).mockRejectedValue(
       new Error('share boom')
     )
 
-    await shareFile('file:///a.jpg', { ...options, title: undefined })
-
-    expect(warnSpy).toHaveBeenCalled()
-    expect(shareSpy).toHaveBeenCalledWith({
-      message: 'file:///a.jpg',
-      title: 'Share photo',
-    })
-    warnSpy.mockRestore()
+    await expect(shareFile('file:///a.jpg', options)).rejects.toThrow(
+      'share boom'
+    )
+    expect(shareSpy).not.toHaveBeenCalled()
   })
 })

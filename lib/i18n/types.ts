@@ -8,6 +8,7 @@ export type TranslationKeys = {
   map: {
     title: string
     emptyHint: string
+    waiting: string
     noLocation: string
     openInMaps: string
     openInMapsFailed: string
@@ -19,6 +20,10 @@ export type TranslationKeys = {
     savedPhoto: string
     savePhotoFailed: string
     retrySoon: string
+    unavailable: string
+    reload: string
+    tilesOffline: string
+    recenter: string
   }
   permissions: {
     title: string
@@ -47,6 +52,11 @@ export type TranslationKeys = {
     zoom: string
     captureFailed: string
     captureFailedBody: string
+    stampFailedTitle: string
+    stampFailedBody: string
+    unavailable: string
+    unavailableBody: string
+    retry: string
     albumSaveDeniedTitle: string
     albumSaveDeniedBody: string
   }
@@ -175,6 +185,7 @@ export type TranslationKeys = {
   }
   media: {
     permissionDenied: string
+    deleteIncomplete: string
     shareDialogTitle: string
     shareTitle: string
   }

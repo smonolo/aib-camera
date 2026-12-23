@@ -158,6 +158,7 @@ export default function PhotosScreen() {
               )
               exitSelecting()
             } catch (error) {
+              await refresh()
               showError(
                 copy.photos.deleteFailed,
                 errorMessage(error, copy.photos.retrySoon)

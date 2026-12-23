@@ -21,16 +21,12 @@ describe('buildLeafletMapHtml', () => {
     expect(html).toContain('tile.opentopomap.org')
     expect(html).toContain('maxNativeZoom: isRetina ? 16 : 17')
     expect(html).toContain('detectRetina: true')
-    expect(html).toContain("typeof window.L !== 'object'")
-    expect(html).not.toContain('-webkit-optimize-contrast')
     expect(html).toContain('leaflet')
     expect(html).not.toContain('leaflet-rotate')
     expect(html).toContain('45.5')
     expect(html).toContain('"zoom":15')
-    expect(html).toContain('cdn.jsdelivr.net/npm/leaflet@1.9.4')
     expect(html).toContain('updateWhenZooming: false')
-    expect(html).toContain('keepBuffer: 4')
-    expect(html).not.toContain('preferCanvas')
+    expect(html).toContain('keepBuffer: 2')
     expect(html).toContain('aib-div-icon')
     expect(html).toContain('#2563eb')
     expect(html).toContain('aim-hit')
@@ -42,7 +38,6 @@ describe('buildLeafletMapHtml', () => {
     expect(html).not.toContain('cartocdn.com')
     expect(html).toContain('color-scheme')
     expect(html).toContain('only light')
-    expect(html).toContain("backgroundColor: '#e5e5e5'")
     expect(html).not.toContain('aib-dark')
     expect(html).not.toContain('invert(1)')
   })
@@ -131,7 +126,51 @@ describe('leaflet scripts', () => {
   })
 })
 
+describe('offline-first page', () => {
+  const html = buildLeafletMapHtml({
+    focusLat: 45.5,
+    focusLon: 9.2,
+    liveLat: 45.5,
+    liveLon: 9.2,
+    heading: null,
+    isAimedTarget: true,
+    aimedTitle: '</script><script>alert(1)</script>',
+  })
+
+  it('loads no script or stylesheet from the network', () => {
+    expect(html).not.toMatch(/<script[^>]+src=/)
+    expect(html).not.toContain('<link')
+    expect(html).not.toContain('jsdelivr')
+  })
+
+  it('has syntactically valid scripts and escapes embedded text', () => {
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    expect(scripts).toHaveLength(2)
+    for (const [, source] of scripts) {
+      expect(() => new Function(source!)).not.toThrow()
+    }
+  })
+
+  it('credits the map sources without links', () => {
+    expect(html).toContain('© OpenStreetMap')
+    expect(html).toContain('OpenTopoMap (CC-BY-SA)')
+    expect(html).toContain('prefix: false')
+  })
+})
+
 describe('parseLeafletMapMessage', () => {
+  it('parses status messages', () => {
+    expect(parseLeafletMapMessage('{"type":"ready"}')).toEqual({
+      type: 'ready',
+    })
+    expect(
+      parseLeafletMapMessage('{"type":"tiles","available":false}')
+    ).toEqual({ type: 'tiles', available: false })
+    expect(
+      parseLeafletMapMessage('{"type":"follow","following":true}')
+    ).toEqual({ type: 'follow', following: true })
+  })
+
   it('parses aim drag end messages', () => {
     expect(
       parseLeafletMapMessage(
@@ -209,7 +248,7 @@ describe('parseLeafletMapMessage', () => {
 })
 
 describe('buildLeafletMapHtml capture wiring', () => {
-  it('includes html2canvas, capture, and invalidateSize', () => {
+  it('includes capture and invalidateSize', () => {
     const html = buildLeafletMapHtml({
       focusLat: 45.5,
       focusLon: 9.2,
@@ -219,7 +258,6 @@ describe('buildLeafletMapHtml capture wiring', () => {
       isAimedTarget: false,
       aimedTitle: 'Aimed',
     })
-    expect(html).toContain('html2canvas')
     expect(html).toContain('captureFieldMap')
     expect(html).toContain('crossOrigin: true')
     expect(html).toContain('invalidateFieldMapSize')

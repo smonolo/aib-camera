@@ -19,13 +19,21 @@ import {
 } from '@/lib/storage'
 import { DEFAULT_STAMP_SETTINGS, type CaptureRecord } from '@/lib/types'
 
+const mockPresentAssets = new Set<string>()
+
 jest.mock('expo-media-library', () => ({
   Album: {
     get: jest.fn(),
     create: jest.fn(),
   },
   Asset: Object.assign(
-    jest.fn().mockImplementation((id: string) => ({ id })),
+    jest.fn().mockImplementation((id: string) => ({
+      id,
+      getFilename: async () => {
+        if (!mockPresentAssets.has(id)) throw new Error('gone')
+        return 'aib.jpg'
+      },
+    })),
     {
       create: jest.fn(),
       delete: jest.fn(),
@@ -140,9 +148,19 @@ describe('saveToAibAlbum', () => {
 
     expect(Album.create).toHaveBeenCalledWith(
       'AIB Camera',
-      [{ id: 'asset-1' }],
-      false
+      [expect.objectContaining({ id: 'asset-1' })],
+      true
     )
+  })
+
+  it('keeps the asset id when the album cannot be created', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
+    ;(getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true })
+    ;(Album.get as jest.Mock).mockResolvedValue(null)
+    ;(Album.create as jest.Mock).mockRejectedValueOnce(new Error('boom'))
+    ;(Asset.create as jest.Mock).mockResolvedValue({ id: 'asset-1' })
+
+    await expect(saveToAibAlbum('file:///a.jpg')).resolves.toBe('asset-1')
   })
 })
 
@@ -157,12 +175,12 @@ describe('deleteMediaLibraryAssets', () => {
     expect(Asset.delete).not.toHaveBeenCalled()
   })
 
-  it('skips delete when permission is denied', async () => {
+  it('rejects when permission is denied', async () => {
     ;(getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false })
     const { requestPermissionsAsync } = jest.requireMock('expo-media-library')
     requestPermissionsAsync.mockResolvedValue({ granted: false })
 
-    await deleteMediaLibraryAssets(['asset-1'])
+    await expect(deleteMediaLibraryAssets(['asset-1'])).rejects.toThrow()
     expect(Asset.delete).not.toHaveBeenCalled()
   })
 
@@ -173,16 +191,22 @@ describe('deleteMediaLibraryAssets', () => {
     await deleteMediaLibraryAssets(['asset-1', 'asset-1', ''])
 
     expect(getPermissionsAsync).toHaveBeenCalledWith(false, ['photo'])
-    expect(Asset.delete).toHaveBeenCalledWith([{ id: 'asset-1' }])
+    expect(Asset.delete).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 'asset-1' }),
+    ])
   })
 
-  it('soft-fails when media library delete throws', async () => {
+  it('reports assets that survive a refused delete', async () => {
+    mockPresentAssets.add('asset-1')
     jest.spyOn(console, 'warn').mockImplementation(() => {})
     ;(getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true })
     ;(Asset.delete as jest.Mock).mockRejectedValue(new Error('album boom'))
 
-    await expect(deleteMediaLibraryAssets(['asset-1'])).resolves.toBeUndefined()
+    await expect(
+      deleteMediaLibraryAssets(['asset-1', 'already-gone'])
+    ).resolves.toEqual(['asset-1'])
     expect(console.warn).toHaveBeenCalled()
+    mockPresentAssets.clear()
   })
 })
 
@@ -275,7 +299,9 @@ describe('deleteCaptures', () => {
 
     await deleteCaptures(['drop-me'])
 
-    expect(Asset.delete).toHaveBeenCalledWith([{ id: 'ph://asset-1' }])
+    expect(Asset.delete).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 'ph://asset-1' }),
+    ])
     expect(File).toHaveBeenCalledWith('file:///captures/drop.jpg')
     expect(deleteFn).toHaveBeenCalled()
     expect((await loadCaptures()).map(item => item.id)).toEqual(['keep-me'])
@@ -287,6 +313,26 @@ describe('deleteCaptures', () => {
         lon: record.lon,
       },
     ])
+  })
+})
+
+describe('deleteCaptures when Photos keeps the copy', () => {
+  it('keeps the refused photo in the app and removes the others', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const AsyncStorage = require('@react-native-async-storage/async-storage')
+    require('@/lib/storage').resetStorageCaches()
+    await AsyncStorage.clear()
+    ;(getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true })
+    ;(Asset.delete as jest.Mock).mockRejectedValue(new Error('refused'))
+    mockPresentAssets.add('stays')
+    await addCapture(capture({ id: 'refused', mediaLibraryAssetId: 'stays' }))
+    await addCapture(capture({ id: 'gone', mediaLibraryAssetId: 'missing' }))
+
+    await expect(deleteCaptures(['refused', 'gone'])).rejects.toThrow(
+      /libreria Foto|Photos library/
+    )
+    expect((await loadCaptures()).map(item => item.id)).toEqual(['refused'])
+    mockPresentAssets.clear()
   })
 })
 

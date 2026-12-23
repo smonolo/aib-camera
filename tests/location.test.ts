@@ -29,7 +29,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 )
 
 jest.mock('expo-location', () => ({
-  Accuracy: { Balanced: 3 },
+  Accuracy: { Balanced: 3, High: 4 },
   getForegroundPermissionsAsync: jest.fn(),
   requestForegroundPermissionsAsync: jest.fn(),
   getCurrentPositionAsync: jest.fn(),
@@ -238,7 +238,7 @@ describe('geocodeCellKey', () => {
   })
 })
 
-describe('reverseGeocodeCoords sticky place', () => {
+describe('live place name', () => {
   function geocodeResult(city: string) {
     return [
       {
@@ -258,32 +258,88 @@ describe('reverseGeocodeCoords sticky place', () => {
     ] as never
   }
 
+  async function startWatch() {
+    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue({
+      granted: true,
+    } as never)
+    mockedLocation.watchPositionAsync.mockResolvedValue({
+      remove: jest.fn(),
+    } as never)
+    const updates: Array<{ lat: number | null; address: string | null }> = []
+    await watchPosition(({ lat, address }) => updates.push({ lat, address }))
+    const emit = mockedLocation.watchPositionAsync.mock.calls[0]![1]
+    const move = async (latitude: number, longitude: number) => {
+      emit({
+        coords: { latitude, longitude, accuracy: 5, altitude: 100 },
+        timestamp: Date.now(),
+      } as never)
+      await new Promise(resolve => setTimeout(resolve, 5))
+    }
+    return { updates, emit, move }
+  }
+
   it('keeps the first place until the phone moves hundreds of meters', async () => {
     mockedLocation.reverseGeocodeAsync
       .mockResolvedValueOnce(geocodeResult('Pieve Fissiraga'))
-      .mockResolvedValueOnce(geocodeResult('Melegnano'))
+      .mockResolvedValueOnce(geocodeResult('Lodi'))
+    const { updates, move } = await startWatch()
 
-    await expect(reverseGeocodeCoords(45.35, 9.28)).resolves.toBe(
-      'Pieve Fissiraga · Lombardia'
-    )
-    await expect(reverseGeocodeCoords(45.35, 9.2828)).resolves.toBe(
-      'Pieve Fissiraga · Lombardia'
-    )
+    await move(45.35, 9.28)
+    await move(45.35, 9.2828)
+    expect(updates.at(-1)?.address).toBe('Pieve Fissiraga · Lombardia')
     expect(mockedLocation.reverseGeocodeAsync).toHaveBeenCalledTimes(1)
+
+    await move(45.35, 9.294)
+    expect(updates.at(-1)?.address).toBe('Lodi · Lombardia')
+    expect(mockedLocation.reverseGeocodeAsync).toHaveBeenCalledTimes(2)
   })
 
-  it('refreshes the place after a long move', async () => {
+  it('is not replaced by the place name of an aimed target', async () => {
     mockedLocation.reverseGeocodeAsync
-      .mockResolvedValueOnce(geocodeResult('Pieve Fissiraga'))
       .mockResolvedValueOnce(geocodeResult('Lodi'))
+      .mockResolvedValueOnce(geocodeResult('Bergamo'))
+    const { updates, move } = await startWatch()
 
-    await expect(reverseGeocodeCoords(45.35, 9.28)).resolves.toBe(
-      'Pieve Fissiraga · Lombardia'
-    )
-    await expect(reverseGeocodeCoords(45.35, 9.294)).resolves.toBe(
-      'Lodi · Lombardia'
-    )
-    expect(mockedLocation.reverseGeocodeAsync).toHaveBeenCalledTimes(2)
+    await move(45.35, 9.28)
+    await reverseGeocodeCoords(45.7, 9.67)
+    await move(45.3501, 9.28)
+    expect(updates.at(-1)?.address).toBe('Lodi · Lombardia')
+  })
+
+  it('never re-emits an older position when its place name arrives late', async () => {
+    let resolveFirst: (value: never) => void = () => {}
+    mockedLocation.reverseGeocodeAsync
+      .mockReturnValueOnce(
+        new Promise<never>(resolve => {
+          resolveFirst = resolve
+        })
+      )
+      .mockResolvedValue(geocodeResult('Lodi'))
+    const { updates, move } = await startWatch()
+
+    await move(45.35, 9.28)
+    await move(45.5, 9.5)
+    resolveFirst(geocodeResult('Pieve Fissiraga'))
+    await new Promise(resolve => setTimeout(resolve, 5))
+    expect(updates.at(-1)?.lat).toBe(45.5)
+  })
+
+  it('retries the place name in the same cell after an offline miss', async () => {
+    const now = jest.spyOn(Date, 'now')
+    now.mockReturnValue(1_000_000)
+    mockedLocation.reverseGeocodeAsync
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(geocodeResult('Lodi'))
+    const { updates, move } = await startWatch()
+
+    await move(45.35, 9.28)
+    await move(45.35, 9.28)
+    expect(mockedLocation.reverseGeocodeAsync).toHaveBeenCalledTimes(1)
+
+    now.mockReturnValue(1_000_000 + 31_000)
+    await move(45.35, 9.28)
+    expect(updates.at(-1)?.address).toBe('Lodi · Lombardia')
+    now.mockRestore()
   })
 })
 
@@ -772,32 +828,5 @@ describe('reverseGeocodeCoords failures', () => {
     await expect(reverseGeocodeCoords(45.4601, 9.1901)).resolves.toBe(
       'Cached Place · Lombardia'
     )
-  })
-
-  it('reuses the same-cell result without a second network call', async () => {
-    mockedLocation.reverseGeocodeAsync.mockResolvedValue([
-      {
-        name: null,
-        street: null,
-        streetNumber: null,
-        city: 'Milano',
-        district: null,
-        subregion: null,
-        region: 'Lombardia',
-        country: 'Italy',
-        postalCode: null,
-        isoCountryCode: 'IT',
-        timezone: null,
-        formattedAddress: null,
-      },
-    ] as never)
-
-    await expect(reverseGeocodeCoords(45.4642, 9.1901)).resolves.toBe(
-      'Milano · Lombardia'
-    )
-    await expect(reverseGeocodeCoords(45.4644, 9.1902)).resolves.toBe(
-      'Milano · Lombardia'
-    )
-    expect(mockedLocation.reverseGeocodeAsync).toHaveBeenCalledTimes(1)
   })
 })
