@@ -7,6 +7,7 @@ import { writeCaptureExif } from './exif'
 import { buildEffectiveGeoSnapshot, getGeoSourceState } from './geo-source'
 import { captureGeoSnapshot, emptyGeoSnapshot } from './location'
 import {
+  PhotosPermissionDeniedError,
   deleteLocalPhotoFiles,
   deleteMediaLibraryAssets,
   saveToAibAlbum,
@@ -71,7 +72,11 @@ async function stampOrPersistRaw(
   }
 }
 
-function queueAlbumSave(captureId: string, uri: string): void {
+function queueAlbumSave(
+  captureId: string,
+  uri: string,
+  onAlbumPermissionDenied?: () => void
+): void {
   void saveToAibAlbum(uri)
     .then(async assetId => {
       const linked = await setCaptureMediaAssetId(captureId, assetId)
@@ -79,14 +84,24 @@ function queueAlbumSave(captureId: string, uri: string): void {
         await deleteMediaLibraryAssets([assetId])
       }
     })
-    .catch(error => warn('Photos album save failed', error))
+    .catch(error => {
+      warn('Photos album save failed', error)
+      if (error instanceof PhotosPermissionDeniedError) {
+        onAlbumPermissionDenied?.()
+      }
+    })
+}
+
+export type FinalizeCaptureOptions = {
+  onAlbumPermissionDenied?: () => void
 }
 
 export async function finalizeCapture(
   photoUri: string,
   snap: GeoSnapshot,
   settings: StampSettings,
-  stampOptions?: CompositeStampOptions
+  stampOptions?: CompositeStampOptions,
+  options?: FinalizeCaptureOptions
 ): Promise<CaptureRecord> {
   const stampedUri = await stampOrPersistRaw(
     photoUri,
@@ -126,7 +141,7 @@ export async function finalizeCapture(
     recordCapture(record)
   )
 
-  queueAlbumSave(captureId, stampedUri)
+  queueAlbumSave(captureId, stampedUri, options?.onAlbumPermissionDenied)
 
   return record
 }

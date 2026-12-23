@@ -52,6 +52,9 @@ export const en: TranslationKeys = {
     zoom: 'Zoom',
     captureFailed: 'Couldn’t take the photo',
     captureFailedBody: 'Try again in a moment.',
+    albumSaveDeniedTitle: 'Saved in app only',
+    albumSaveDeniedBody:
+      'Enable Photos permission in Settings to also keep a copy in your phone gallery.',
   },
   aim: {
     open: 'Aim',

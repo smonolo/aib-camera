@@ -36,13 +36,20 @@ async function ensureMediaLibraryPermission(
 }
 
 export async function ensurePhotosLibraryPermission(): Promise<boolean> {
-  return ensureMediaLibraryPermission(true)
+  return ensureMediaLibraryPermission(false)
+}
+
+export class PhotosPermissionDeniedError extends Error {
+  constructor() {
+    super(t().media.permissionDenied)
+    this.name = 'PhotosPermissionDeniedError'
+  }
 }
 
 export async function saveToAibAlbum(uri: string): Promise<string> {
-  const granted = await ensureMediaLibraryPermission(true)
+  const granted = await ensureMediaLibraryPermission(false)
   if (!granted) {
-    throw new Error(t().media.permissionDenied)
+    throw new PhotosPermissionDeniedError()
   }
 
   try {

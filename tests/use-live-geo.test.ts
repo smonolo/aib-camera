@@ -20,6 +20,7 @@ import {
   mergeHeadingUpdate,
   mergePositionUpdate,
   resetLiveGeoForTests,
+  waitForInitialLocationPermission,
 } from '@/lib/use-live-geo'
 import {
   emptyGeoSnapshot,
@@ -183,5 +184,12 @@ describe('resetLiveGeoForTests', () => {
       ...emptyGeoSnapshot(),
       takenAt: expect.any(Date),
     })
+  })
+
+  it('recreates the initial location permission gate promise on reset', () => {
+    const first = waitForInitialLocationPermission()
+    resetLiveGeoForTests()
+    const second = waitForInitialLocationPermission()
+    expect(second).not.toBe(first)
   })
 })

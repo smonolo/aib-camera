@@ -78,9 +78,10 @@ function CameraExperience() {
   const zoomBtnRef = useRef<HostInstance>(null)
   const zoomMenuOpenRef = useRef(false)
   const { settings } = useStampSettings()
-  const { showError } = useToast()
+  const { showError, showInfo } = useToast()
   const { copy, locale } = useI18n()
   const enqueue = useRef(createSerialQueue()).current
+  const warnedAlbumDenied = useRef(false)
   const lightChrome = scheme === 'light'
 
   const [flash, setFlash] = useState<FlashMode>('off')
@@ -265,7 +266,18 @@ function CameraExperience() {
       setPendingProcessing(count => count + 1)
       void enqueue(async () => {
         try {
-          setLatestCapture(await finalizeCapture(photoUri, snap, stampSettings))
+          setLatestCapture(
+            await finalizeCapture(photoUri, snap, stampSettings, undefined, {
+              onAlbumPermissionDenied: () => {
+                if (warnedAlbumDenied.current) return
+                warnedAlbumDenied.current = true
+                showInfo(
+                  copy.camera.albumSaveDeniedTitle,
+                  copy.camera.albumSaveDeniedBody
+                )
+              },
+            })
+          )
         } catch (error) {
           reportCaptureError(error)
         } finally {
@@ -273,7 +285,13 @@ function CameraExperience() {
         }
       })
     },
-    [enqueue, reportCaptureError]
+    [
+      copy.camera.albumSaveDeniedBody,
+      copy.camera.albumSaveDeniedTitle,
+      enqueue,
+      reportCaptureError,
+      showInfo,
+    ]
   )
 
   const takePhoto = useCallback(async () => {

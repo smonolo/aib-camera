@@ -13,6 +13,7 @@ import { useI18n } from '@/lib/i18n/locale-context'
 import { ensurePhotosLibraryPermission } from '@/lib/media'
 import { warn } from '@/lib/soft'
 import { radii, useAppColors } from '@/lib/theme'
+import { waitForInitialLocationPermission } from '@/lib/use-live-geo'
 
 type Props = {
   children: ReactNode
@@ -103,8 +104,15 @@ export function PermissionGate({ children }: Props) {
 
   useEffect(() => {
     if (!cameraReady || photosRequested.current) return
+    let active = true
     photosRequested.current = true
-    void ensurePhotosLibraryPermission()
+    void waitForInitialLocationPermission().then(() => {
+      if (!active) return
+      return ensurePhotosLibraryPermission()
+    })
+    return () => {
+      active = false
+    }
   }, [cameraReady])
 
   if (cameraReady) {

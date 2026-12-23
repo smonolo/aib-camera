@@ -80,13 +80,14 @@ describe('ensurePhotosLibraryPermission', () => {
     jest.clearAllMocks()
   })
 
-  it('requests write access when not already granted', async () => {
+  it('requests read/write access when not already granted', async () => {
     ;(getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false })
     const { requestPermissionsAsync } = jest.requireMock('expo-media-library')
     requestPermissionsAsync.mockResolvedValue({ granted: true })
 
     await expect(ensurePhotosLibraryPermission()).resolves.toBe(true)
-    expect(requestPermissionsAsync).toHaveBeenCalled()
+    expect(getPermissionsAsync).toHaveBeenCalledWith(false, ['photo'])
+    expect(requestPermissionsAsync).toHaveBeenCalledWith(false, ['photo'])
   })
 
   it('does not re-prompt when permission is permanently denied', async () => {
@@ -114,6 +115,7 @@ describe('saveToAibAlbum', () => {
     await expect(saveToAibAlbum('file:///a.jpg')).rejects.toThrow(
       /libreria foto|Photo library/i
     )
+    expect(getPermissionsAsync).toHaveBeenCalledWith(false, ['photo'])
   })
 
   it('adds to an existing album when present and returns asset id', async () => {

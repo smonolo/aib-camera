@@ -37,6 +37,7 @@ type ToastPayload = {
 type ToastContextValue = {
   showError: (title: string, message?: string) => void
   showSuccess: (title: string, message?: string) => void
+  showInfo: (title: string, message?: string) => void
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null)
@@ -115,6 +116,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         showToast({ title, message, tone: 'error' }),
       showSuccess: (title: string, message?: string) =>
         showToast({ title, message, tone: 'success' }),
+      showInfo: (title: string, message?: string) =>
+        showToast({ title, message, tone: 'info' }),
     }),
     [showToast]
   )

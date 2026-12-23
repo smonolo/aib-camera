@@ -26,6 +26,21 @@ let refCount = 0
 let positionSub: { remove: () => void } | null = null
 let headingSub: { remove: () => void } | null = null
 let startGeneration = 0
+let resolveInitialLocationPrompt: (() => void) | null = null
+let initialLocationPromptPromise = new Promise<void>(resolve => {
+  resolveInitialLocationPrompt = resolve
+})
+
+function settleInitialLocationPrompt() {
+  if (!resolveInitialLocationPrompt) return
+  const resolve = resolveInitialLocationPrompt
+  resolveInitialLocationPrompt = null
+  resolve()
+}
+
+export function waitForInitialLocationPermission(): Promise<void> {
+  return initialLocationPromptPromise
+}
 
 function notify(next: GeoSnapshot) {
   sharedGeo = next
@@ -73,7 +88,9 @@ function startShared() {
 
   void (async () => {
     try {
-      await ensureForegroundLocationPermission()
+      await ensureForegroundLocationPermission().finally(
+        settleInitialLocationPrompt
+      )
       if (!active || generation !== startGeneration) return
 
       const snap = await captureGeoSnapshot({
@@ -149,6 +166,9 @@ export function resetLiveGeoForTests(next?: GeoSnapshot): void {
   sharedGeo = next ?? emptyGeoSnapshot()
   listeners = new Set()
   refCount = 0
+  initialLocationPromptPromise = new Promise<void>(resolve => {
+    resolveInitialLocationPrompt = resolve
+  })
 }
 
 export function useLiveGeoSnapshot(): GeoSnapshot {

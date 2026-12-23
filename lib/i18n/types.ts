@@ -47,6 +47,8 @@ export type TranslationKeys = {
     zoom: string
     captureFailed: string
     captureFailedBody: string
+    albumSaveDeniedTitle: string
+    albumSaveDeniedBody: string
   }
   aim: {
     open: string

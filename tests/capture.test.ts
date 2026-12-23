@@ -9,6 +9,7 @@ jest.mock('@/lib/exif', () => ({
   writeCaptureExif: jest.fn(),
 }))
 jest.mock('@/lib/media', () => ({
+  PhotosPermissionDeniedError: class PhotosPermissionDeniedError extends Error {},
   saveToAibAlbum: jest.fn(),
   deleteMediaLibraryAssets: jest.fn(async () => undefined),
   deleteLocalPhotoFiles: jest.fn(async () => undefined),
@@ -431,5 +432,40 @@ describe('finalizeCapture', () => {
     await flushMicrotasks()
 
     expect(deleteMediaLibraryAssets).toHaveBeenCalledWith(['asset-1'])
+  })
+
+  it('notifies callback when Photos album save fails with permission denied', async () => {
+    const { PhotosPermissionDeniedError } = jest.requireMock('@/lib/media')
+    ;(saveToAibAlbum as jest.Mock).mockRejectedValue(
+      new PhotosPermissionDeniedError('denied')
+    )
+    const onAlbumPermissionDenied = jest.fn()
+
+    await finalizeCapture(
+      'file:///tmp/camera.jpg',
+      snap(),
+      DEFAULT_STAMP_SETTINGS,
+      undefined,
+      { onAlbumPermissionDenied }
+    )
+    await flushMicrotasks()
+
+    expect(onAlbumPermissionDenied).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not notify permission callback for unrelated Photos save failures', async () => {
+    ;(saveToAibAlbum as jest.Mock).mockRejectedValue(new Error('disk full'))
+    const onAlbumPermissionDenied = jest.fn()
+
+    await finalizeCapture(
+      'file:///tmp/camera.jpg',
+      snap(),
+      DEFAULT_STAMP_SETTINGS,
+      undefined,
+      { onAlbumPermissionDenied }
+    )
+    await flushMicrotasks()
+
+    expect(onAlbumPermissionDenied).not.toHaveBeenCalled()
   })
 })
