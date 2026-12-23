@@ -34,7 +34,7 @@ const StampBox = memo(function StampBox({
   textColor,
   backgroundColor,
 }: StampBoxProps) {
-  if (lines.length === 0) return null
+  if (lines.length === 0 || fontSize <= 0) return null
 
   const useShadow = bgAlpha < 0.55
   const darkText = textColor === '#000000' || textColor === '#000'

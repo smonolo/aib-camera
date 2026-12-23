@@ -67,12 +67,17 @@ export default function MapScreen() {
   )
   const [mapSize, setMapSize] = useState({
     width: Math.max(1, width - padLeft - padRight),
-    height: 1,
+    height: 0,
   })
 
   const focusLat = geo.lat
   const focusLon = geo.lon
-  const hasCoords = focusLat != null && focusLon != null
+  const hasCoords =
+    focusLat != null &&
+    focusLon != null &&
+    Number.isFinite(focusLat) &&
+    Number.isFinite(focusLon)
+  const mapReady = mapSize.width > 1 && mapSize.height > 1
   const infoText = useMemo(
     () => buildLocationInfoText(stampGeo, settings),
     [stampGeo, settings]
@@ -241,11 +246,13 @@ export default function MapScreen() {
                 recenterToken={recenterToken}
                 onAimDragEnd={geo.isAimedTarget ? onAimDragEnd : undefined}
               />
-              <StampOverlay
-                frameWidth={stampReferenceSize(mapSize.width, mapSize.height)}
-                scale={MAP_STAMP_SCALE}
-                appearance={MAP_STAMP_APPEARANCE}
-              />
+              {mapReady ? (
+                <StampOverlay
+                  frameWidth={stampReferenceSize(mapSize.width, mapSize.height)}
+                  scale={MAP_STAMP_SCALE}
+                  appearance={MAP_STAMP_APPEARANCE}
+                />
+              ) : null}
             </>
           ) : (
             <View

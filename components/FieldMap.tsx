@@ -105,6 +105,10 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
     const onAimDragEndRef = useRef(onAimDragEnd)
     onAimDragEndRef.current = onAimDragEnd
     const layoutSizeRef = useRef({ width: 0, height: 0 })
+    const invalidateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+      null
+    )
+    const recoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const pendingCaptureRef = useRef<{
       resolve: (uri: string) => void
       reject: (error: Error) => void
@@ -177,21 +181,33 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
       pushTimerRef.current = setTimeout(run, 180)
     }, [])
 
+    const clearInvalidateTimer = useCallback(() => {
+      if (invalidateTimerRef.current) {
+        clearTimeout(invalidateTimerRef.current)
+        invalidateTimerRef.current = null
+      }
+    }, [])
+
     const resetReady = useCallback(() => {
       readyRef.current = false
+      clearInvalidateTimer()
       const pending = pendingCaptureRef.current
       if (!pending) return
       clearTimeout(pending.timer)
       pendingCaptureRef.current = null
       pending.reject(new Error('Map unavailable'))
-    }, [])
+    }, [clearInvalidateTimer])
 
     const recoverWebView = useCallback(() => {
       resetReady()
       if (crashCountRef.current >= MAX_RENDERER_RECOVERIES) return
       crashCountRef.current += 1
       lastPushRef.current = ''
-      setReloadKey(count => count + 1)
+      if (recoverTimerRef.current) clearTimeout(recoverTimerRef.current)
+      recoverTimerRef.current = setTimeout(() => {
+        recoverTimerRef.current = null
+        setReloadKey(count => count + 1)
+      }, 150)
     }, [resetReady])
 
     const invalidateSize = useCallback(() => {
@@ -219,17 +235,23 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
 
     useEffect(
       () => () => {
+        clearInvalidateTimer()
+        if (recoverTimerRef.current) {
+          clearTimeout(recoverTimerRef.current)
+          recoverTimerRef.current = null
+        }
         if (pushTimerRef.current) {
           clearTimeout(pushTimerRef.current)
           pushTimerRef.current = null
         }
       },
-      []
+      [clearInvalidateTimer]
     )
 
     useEffect(() => {
       if (!readyRef.current) return
       const { lat, lon } = focusRef.current
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
       webRef.current?.injectJavaScript(leafletRecenterScript(lat, lon))
     }, [recenterToken])
 
@@ -305,10 +327,15 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
             readyRef.current = true
             crashCountRef.current = 0
             pushState(true)
-            webRef.current?.injectJavaScript(
-              leafletRecenterScript(focusLat, focusLon)
-            )
-            setTimeout(invalidateSize, 50)
+            const { lat, lon } = focusRef.current
+            if (Number.isFinite(lat) && Number.isFinite(lon)) {
+              webRef.current?.injectJavaScript(leafletRecenterScript(lat, lon))
+            }
+            clearInvalidateTimer()
+            invalidateTimerRef.current = setTimeout(() => {
+              invalidateTimerRef.current = null
+              invalidateSize()
+            }, 50)
           }}
           onError={resetReady}
           onRenderProcessGone={recoverWebView}
@@ -355,7 +382,7 @@ export const FieldMap = forwardRef<FieldMapHandle, FieldMapProps>(
           nestedScrollEnabled
           scrollEnabled={false}
           overScrollMode="never"
-          androidLayerType="hardware"
+          androidLayerType="none"
           forceDarkOn={false}
         />
       </View>
