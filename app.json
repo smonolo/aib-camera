@@ -4,7 +4,6 @@
     "slug": "aib-camera",
     "version": "1.4.0",
     "orientation": "default",
-    "newArchEnabled": true,
     "icon": "./assets/images/icon.png",
     "scheme": "aibcamera",
     "userInterfaceStyle": "automatic",
