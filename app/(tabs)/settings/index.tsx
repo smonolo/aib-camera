@@ -27,6 +27,7 @@ import {
   privacyPolicyUrl,
   termsOfUseUrl,
   userGuideUrl,
+  WEATHER_CREDIT_URL,
 } from '@/lib/config'
 import { fonts } from '@/lib/fonts'
 import { useOnAppActive } from '@/lib/hooks'
@@ -312,11 +313,24 @@ export default function SettingsScreen() {
             label={copy.settings.termsLink}
             accessibilityRole="link"
             name="externalLink"
+            showDivider
             onPress={() =>
               void openLink(
                 termsOfUseUrl(),
                 copy.settings.termsTitle,
                 copy.settings.termsOpenFailed
+              )
+            }
+          />
+          <NavRow
+            label={copy.settings.weatherLink}
+            accessibilityRole="link"
+            name="externalLink"
+            onPress={() =>
+              void openLink(
+                WEATHER_CREDIT_URL,
+                copy.settings.weatherTitle,
+                copy.settings.weatherOpenFailed
               )
             }
           />

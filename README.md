@@ -2,7 +2,7 @@
 
 Independent, unofficial field camera for **Antincendio Boschivo (AIB)** and wildfire-related photography: capture photos with date, time, GPS, altitude, heading, wind (when online), and place burned into the JPEG, then save or share — offline-first, usable in an emergency without GPS or network.
 
-**In testing** — not publicly available yet. Do not rely on it in a real emergency.
+**Public on iOS** (App Store) · **coming soon on Android** (in testing). It does not replace calling emergency services (112).
 
 **Made for anyone** — not limited to a specific organization, squad, or professional role. Citizens can use it to document a wildfire, share a stamped photo (WhatsApp, Telegram, Mail, …), or read coordinates and stamp details to emergency services (e.g. 112). Volunteers and operators may use it too; that does not make the app exclusive to them.
 
@@ -10,7 +10,7 @@ Independent, unofficial field camera for **Antincendio Boschivo (AIB)** and wild
 
 Bundle IDs: `dev.smnl.aibcamera` ([smnl.dev](https://smnl.dev)) · UI languages: Italian (default) and English · Timezone on stamps: `Europe/Rome`
 
-User-facing version: `1.4.0` · iOS `buildNumber`: `25` · Android `versionCode`: `16` (bump iOS `buildNumber` before each App Store upload; bump Android `versionCode` when shipping Play)
+User-facing version: `1.4.0` · iOS `buildNumber`: `26` · Android `versionCode`: `17` (bump iOS `buildNumber` before each App Store upload; bump Android `versionCode` when shipping Play)
 
 Privacy policy source: [PRIVACY.md](./PRIVACY.md) — host at the URL in `app.json` → `extra.privacyPolicyUrl` before store submission (required by Apple/Google).
 
@@ -25,7 +25,7 @@ Public changelog (markdown-backed on the marketing site): [aib.smnl.dev/camera/c
 - **Stamp configuration:** camera tune control opens a full-height full-width bottom sheet (same chrome as Aim; dismiss with ✕ or tap outside); date format and **coordinate format** (N/E, decimal, DMS)
 - Burn-in stamp via Skia in Geist (info block top, custom text bottom)
 - JPEG EXIF after stamp: `Software` / `Artist`, `ImageUniqueID` (UUID), GPS tags, and a JSON `UserComment` for machine-readable use
-- Per-install UUID plus an on-device **capture log** (capture ID, date, coords) that survives gallery deletes; Settings → About shows version and install ID (tap either to copy); export the full log as CSV (includes `install_id`) via the share sheet
+- Per-install UUID plus an on-device **capture log** (capture ID, date, coords) that survives gallery deletes; Settings → About shows version and install ID (tap either to copy) and Settings links the Open-Meteo weather credit; export the full log as CSV (includes `install_id`) via the share sheet
 - Settings toggles for datetime, coordinates, place, accuracy, altitude, heading, wind
 - Optional current wind (Open-Meteo) on the Camera/Map stamp for the effective point (Me or Aimed); cached; omitted offline; never blocks the shutter
 - UI language: Italian (default) or English, switchable in Settings (stored on device)
@@ -128,7 +128,7 @@ Before uploading binaries:
 
 1. Host [PRIVACY.md](./PRIVACY.md) at `extra.privacyPolicyUrl` and [TERMS.md](./TERMS.md) at `extra.termsOfUseUrl`; paste the privacy URL into App Store Connect / Play Console as required.
 2. Prepare store screenshots (iPhone 6.9″ required; iPad not required — `supportsTablet: false`). Play also needs a 512×512 icon and 1024×500 feature graphic.
-3. Answer App Privacy / Data safety honestly: location and photos processed **on device**; no developer-operated collection/tracking. Map tiles may load from OpenTopoMap via Leaflet when the Map tab is open — no Google Maps API key. Mention on-device EXIF and capture-log IDs if asked about identifiers. If Apple asks whether the app is for a specific organization or set of people: **no** — it is for the general public (see Privacy / Terms / site).
+3. App Privacy (App Store Connect): declare **Location → Precise Location**, purpose **App Functionality**, **not linked** to the user, **not used for tracking**. The wind lookup sends exact coordinates to Open-Meteo, whose server logs may contain them for up to 90 days, so “Data Not Collected” is not accurate. Answer Play Data safety consistently. Photos, settings and the capture log stay **on device**; the developer collects nothing. Map tiles may load from OpenTopoMap via Leaflet when the Map tab is open — no Google Maps API key. Mention on-device EXIF and capture-log IDs if asked about identifiers. If Apple asks whether the app is for a specific organization or set of people: **no** — it is for the general public (see Privacy / Terms / site).
 4. Increment `version` for user-visible releases; increment `ios.buildNumber` for every App Store binary (and `android.versionCode` when shipping Play).
 5. Run `npm run check`, `npx expo-doctor`, and `npm run smoke-checklist` on a physical device.
 

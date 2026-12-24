@@ -728,6 +728,7 @@ describe('watchPosition / watchHeading', () => {
   })
 
   it('returns null when watch APIs throw', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(
       permission(true)
     )
@@ -737,6 +738,11 @@ describe('watchPosition / watchHeading', () => {
     )
     await expect(watchPosition(jest.fn())).resolves.toBeNull()
     await expect(watchHeading(jest.fn())).resolves.toBeNull()
+    expect(warn).toHaveBeenCalledWith(
+      'Position watch failed',
+      expect.objectContaining({ message: 'watch boom' })
+    )
+    warn.mockRestore()
   })
 
   it('forwards position updates and refreshes address after geocode', async () => {

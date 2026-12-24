@@ -1,6 +1,6 @@
 # Privacy Policy — AIB Camera
 
-**Last updated:** 7 December 2026
+**Last updated:** 24 December 2026
 
 AIB Camera is an independent, unofficial mobile app for Antincendio Boschivo (AIB) and wildfire-related field photography. It is **open to anyone** — not limited to a specific organization, squad, or set of professionals. Anyone can use it to take stamped, geolocalized photos (for example to share with local civil protection via WhatsApp or Telegram, or to read coordinates and other stamp details to emergency services such as 112). It is **not** affiliated with, endorsed by, or built by Protezione Civile, Vigili del Fuoco, Regione Lombardia, or any other public institution.
 
@@ -14,6 +14,7 @@ This policy describes how the app handles data on your device.
 - **Location** is optional and used to stamp coordinates, altitude, heading, wind (when available), and place on the photo, to show the same fields on the **Map** tab, and to write matching GPS fields into JPEG EXIF when possible. You may also lock an **aimed point** (your GPS + compass heading + a distance you enter); those estimated coordinates can be stamped or shown on the map instead of your own position until you clear them.
 - **Photos library** access is optional (requested early after Camera, like Location) and used to save stamped photos to an album named «AIB Camera», and to remove those copies when you delete items in the app.
 - Network is used for **optional reverse geocoding** (turning GPS into a place label) when a connection is available, **optional current wind** for the effective stamp point (Open-Meteo; speed and direction; cached on device), and for **map tiles** when you open the Map tab (OpenTopoMap via Leaflet on iOS and Android — not Google Maps). Nearby place labels and wind samples may be cached on device for offline reuse. The map software itself is bundled with the app, so opening the map contacts no other service. Map tiles are not cached by the developer and are not required to copy coordinates or open a maps link. Saving a map as a photo captures the on-screen map (including any pins) and stamps it on device like a camera shot. Wind is omitted from the stamp when offline or unavailable; capture never waits on a wind request.
+- The wind lookup sends the exact coordinates of the stamp point to **Open-Meteo**, without your name, photos, capture ID, or install ID. Open-Meteo states that its server logs may contain IP addresses and coordinates and are deleted after 90 days ([Open-Meteo terms](https://open-meteo.com/en/terms)). To avoid this, turn off **Wind** in the stamp settings.
 
 ## Data the app processes
 

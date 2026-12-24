@@ -26,6 +26,8 @@ export function userGuideUrl(): string {
   return extra().userGuideUrl ?? 'https://aib.smnl.dev/camera/guide'
 }
 
+export const WEATHER_CREDIT_URL = 'https://open-meteo.com/'
+
 export function appVersionLabel(): string {
   const version =
     Constants.expoConfig?.version ?? Constants.nativeAppVersion ?? '1.0.0'

@@ -163,6 +163,9 @@ export type TranslationKeys = {
     termsTitle: string
     termsLink: string
     termsOpenFailed: string
+    weatherTitle: string
+    weatherLink: string
+    weatherOpenFailed: string
     guideTitle: string
     guideLink: string
     guideOpenFailed: string

@@ -65,6 +65,7 @@ function applyDefaultFont() {
 export default function RootLayout() {
   const colorScheme = useAppColorScheme()
   const colors = useAppColors()
+  const statusBarStyle = colorScheme === 'dark' ? 'light' : 'dark'
   const [fontsReady, fontError] = useFonts({
     Geist_400Regular,
     Geist_500Medium,
@@ -120,14 +121,14 @@ export default function RootLayout() {
         <LocaleProvider>
           <SettingsProvider>
             <ToastProvider>
-              <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+              <StatusBar style={statusBarStyle} />
               {Platform.OS === 'android' ? (
-                <NavigationBar
-                  style={colorScheme === 'dark' ? 'light' : 'dark'}
-                />
+                <NavigationBar style={statusBarStyle} />
               ) : null}
               <Stack
                 screenOptions={{
+                  statusBarStyle:
+                    Platform.OS === 'ios' ? statusBarStyle : undefined,
                   headerShadowVisible: false,
                   contentStyle: { backgroundColor: colors.canvas },
                   headerStyle: { backgroundColor: colors.canvas },
