@@ -2,7 +2,7 @@
 
 Independent, unofficial field camera for **Antincendio Boschivo (AIB)** and wildfire-related photography: capture photos with date, time, GPS, altitude, heading, wind (when online), and place burned into the JPEG, then save or share — offline-first, usable in an emergency without GPS or network.
 
-**Public on iOS** (App Store) · **coming soon on Android** (in testing). It does not replace calling emergency services (112).
+**Public on iOS** ([App Store](https://apps.apple.com/app/id6824997033)) · **coming soon on Android** (in testing). It does not replace calling emergency services (112).
 
 **Made for anyone** — not limited to a specific organization, squad, or professional role. Citizens can use it to document a wildfire, share a stamped photo (WhatsApp, Telegram, Mail, …), or read coordinates and stamp details to emergency services (e.g. 112). Volunteers and operators may use it too; that does not make the app exclusive to them.
 
