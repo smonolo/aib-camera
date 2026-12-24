@@ -2,7 +2,7 @@
 
 **Last updated:** 7 December 2026
 
-AIB Camera is an independent, unofficial mobile app for Antincendio Boschivo (AIB) and wildfire-related field photography. It is **open to anyone** — not limited to a specific organization, squad, or set of professionals. Anyone can download it to take stamped, geolocalized photos (for example to share with local civil protection via WhatsApp or Telegram, or to read coordinates and other stamp details to emergency services such as 112). It is **not** affiliated with, endorsed by, or built by Protezione Civile, Vigili del Fuoco, Regione Lombardia, or any other public institution.
+AIB Camera is an independent, unofficial mobile app for Antincendio Boschivo (AIB) and wildfire-related field photography. It is **open to anyone** — not limited to a specific organization, squad, or set of professionals. Anyone can use it to take stamped, geolocalized photos (for example to share with local civil protection via WhatsApp or Telegram, or to read coordinates and other stamp details to emergency services such as 112). It is **not** affiliated with, endorsed by, or built by Protezione Civile, Vigili del Fuoco, Regione Lombardia, or any other public institution.
 
 This policy describes how the app handles data on your device.
 

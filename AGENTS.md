@@ -4,6 +4,7 @@ This is an Expo/React Native mobile app for **AIB (Antincendio Boschivo)** and w
 
 ## Product constraints
 
+- **In testing.** The app is not publicly available yet. Do not say it is or link a store until the owner says it is published, and say not to rely on it in a real emergency.
 - **Public audience.** The app is for the **general public**, not only operators or a specific organization. Docs, privacy, terms, store copy, and the site must say so clearly (citizens reporting a fire, sharing via WhatsApp/Telegram, reading coords to 112, as well as volunteers who choose to use it). Never imply membership, affiliation, or restricted access.
 - **Unofficial.** Never present the app as built by, endorsed by, or affiliated with Protezione Civile, Vigili del Fuoco, Regione Lombardia, or any public institution. No official logos, seals, institutional names in defaults, bundle IDs, copy, or docs. Neutral placeholder wording only (e.g. custom-text like “Squadra Nord”).
 - **Local-first.** Capture, stamp (Skia), in-app gallery, capture log, and share must work offline. Network is for reverse geocode (optional, cached), optional current wind via Open-Meteo for the effective stamp point (speed + direction only; cached; never awaited on shutter), and optional Map-tab tiles (Leaflet/OSM WebView on iOS and Android — no Google Maps SDK or billing). Copy of location text and opening system Maps must work without tiles.
@@ -21,8 +22,7 @@ This is an Expo/React Native mobile app for **AIB (Antincendio Boschivo)** and w
 - **Orientation.** `app.json` `orientation: default` (portrait + landscape; rebuild native after changing). Camera letterbox adapts (portrait top/bottom chrome; landscape side rails). Compass heading is corrected for screen orientation via `expo-screen-orientation` + `lib/use-heading-orientation.ts` so the stamp tracks camera-facing direction when rotating.
 - **Shared icons.** UI icons use Solar (Linear) via `AppIcon` on both iOS and Android (one stroke set; no platform-specific icon fonts).
 - **Do not** add cloud sync, auth, or regional dispatch integrations unless explicitly requested.
-- **Always format** edited/generated code with Prettier before finishing (`npm run format` or `npx prettier --write` on touched paths; `npm run format:check` must pass). Enforced in `.cursor/rules/prettier-format.mdc`.
-- **License.** Project source is [PolyForm Noncommercial 1.0.0](./LICENSE) (`PolyForm-Noncommercial-1.0.0`). Name, icons, and brand assets are not licensed for reuse in other products. Do not relicense as MIT/Apache or drop the Required Notice without an explicit owner request.
+- **License.** Source-available, all rights reserved: see [LICENSE](./LICENSE). Never call the project open source, and do not change the license or its notices unless the owner asks.
 
 ## Expo has changed — do not trust your training data
 
@@ -41,7 +41,7 @@ npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — re
 npx expo start              # start the dev server
 npx expo lint               # lint (may require ESLint setup)
 npx tsc --noEmit            # typecheck
-npm run typecheck           # same
+npm run check               # format, typecheck, unit tests
 npm test                    # unit tests (jest-expo, tests/)
 npm run test:watch          # watch mode
 npm run format              # Prettier write
@@ -51,7 +51,7 @@ npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run format (`npm run format` / `format:check`), typecheck, and unit tests (and lint when configured) before declaring any task done. Verify camera/GPS/compass/EXIF changes on a **physical device** with a **development build** when native modules are involved.
+Verify camera/GPS/compass/EXIF changes on a **physical device** with a **development build** when native modules are involved.
 
 ## Navigation & Routing
 
@@ -99,20 +99,19 @@ Prefer **EAS CLI** for credentials + submit, but **do not use cloud builds** (th
 
 Config: `eas.json`. Always release from a clean build: with an incremental Gradle build, `createBundleReleaseJsAndAssets` can stay UP-TO-DATE after a dependency change and ship stale JavaScript. Versions stay local (`cli.appVersionSource: "local"` → bump `app.json` yourself). Android submit profiles use `releaseStatus: draft`: `submit:android:internal` → track `internal`; `submit:android` → track `alpha` (closed testing). Docs: https://docs.expo.dev/eas/index.md · local builds: https://docs.expo.dev/build-reference/local-builds/
 
-## Docs & site sync (required on every product change)
+## Docs and site sync
 
-Whenever you change app behavior, UX, permissions, privacy, capture/stamp/gallery/settings, or release/build notes — **before declaring the task done** — update all user- and agent-facing docs that the change affects:
+When behavior, UX, permissions, privacy, or release notes change, update what describes them before finishing:
 
-1. **In-repo markdown** (this repo): `README.md`, `PRIVACY.md`, `AGENTS.md`, and any other `*.md` that describes the changed behavior.
-2. **Marketing / public site** (sibling repo, if present locally): `../aib-site` — especially `app/camera/` (`page.tsx`, `guide`, `changelog`, `privacy`, `terms`; `/camera/guida` → `/camera/guide`, `/camera/novita` → `/camera/changelog`), `content/camera/` (guide + changelog IT/EN markdown), `lib/camera/copy.ts` (IT default; EN via navbar / `?lang=en`), `components/camera/`, and related CSS/assets. Regenerate guide PDF + body HTML with `npm run docs:camera-guide` from `aib-site`; regenerate changelog HTML with `npm run docs:camera-changelog` (bodies in `content/camera/bodies/`). Skip the site only if that path is missing; say so briefly when skipping.
+1. This repo: `README.md`, `PRIVACY.md`, `TERMS.md`, `AGENTS.md`.
+2. The public site, if `../aib-site` exists: `lib/camera/copy.ts` and `content/camera/` (IT and EN). Then run `npm run docs:camera-guide` and `npm run docs:camera-changelog` there. If it is missing, say so.
 
-Keep copy consistent across IT/EN where both exist, preserve the **unofficial** framing (no institutional affiliation), and keep the **public audience** clear (not operators-only). Do not leave docs or the site describing old behavior. (Also enforced in `.cursor/rules/docs-and-site-sync.mdc`.)
+## Working rules
 
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code (including Exify), the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
-- Do not commit secrets. Do not create git commits unless the user asks.
-- Do not **add code comments** (`//`, `/* */`, JSDoc, `#`, JSX comments, narrating TODOs). Prefer clear names; do not introduce new comments when editing. (Also enforced in `.cursor/rules/no-code-comments.mdc`.)
-- Do not leave **dead code, duplicates, or careless perf/privacy debt** in a diff. Clean as you go (`.cursor/rules/clean-codebase.mdc`).
+- **No code comments** (`//`, `/* */`, JSDoc, `#`, JSX), TODOs, or banners. Use clear names instead. Leave existing comments alone unless you are rewriting that code.
+- **Format** with Prettier. Run `npm run check` (format, typecheck, tests) before finishing.
+- **Keep it clean.** No dead code, duplicated helpers, speculative options, or needless dependencies. Do not refactor unrelated modules.
+- **Privacy.** No sync, accounts, or uploads of photos or the capture log unless the owner asks. Never send install or capture IDs to remote services.
+- **Git.** Do not commit or push unless the owner asks. Use one-line, lowercase Conventional Commits. Never commit secrets.
+- **Native code.** Never create or edit `ios/` or `android/` by hand: configure `app.json` and config plugins. Libraries with native code (including Exify) need a development build, because Expo Go does not include them.
+- **Dependencies.** Prefer Expo modules over third-party libraries.

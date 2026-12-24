@@ -2,9 +2,11 @@
 
 Independent, unofficial field camera for **Antincendio Boschivo (AIB)** and wildfire-related photography: capture photos with date, time, GPS, altitude, heading, wind (when online), and place burned into the JPEG, then save or share — offline-first, usable in an emergency without GPS or network.
 
-**Open to anyone** — not limited to a specific organization, squad, or professional role. Citizens can use it to document a wildfire, share a stamped photo (WhatsApp, Telegram, Mail, …), or read coordinates and stamp details to emergency services (e.g. 112). Volunteers and operators may use it too; that does not make the app exclusive to them.
+**In testing** — not publicly available yet. Do not rely on it in a real emergency.
 
-**Not affiliated with** Protezione Civile, Vigili del Fuoco, Regione Lombardia, or any other public institution. Built by a volunteer; available to the general public.
+**Made for anyone** — not limited to a specific organization, squad, or professional role. Citizens can use it to document a wildfire, share a stamped photo (WhatsApp, Telegram, Mail, …), or read coordinates and stamp details to emergency services (e.g. 112). Volunteers and operators may use it too; that does not make the app exclusive to them.
+
+**Not affiliated with** Protezione Civile, Vigili del Fuoco, Regione Lombardia, or any other public institution. Built by a volunteer.
 
 Bundle IDs: `dev.smnl.aibcamera` ([smnl.dev](https://smnl.dev)) · UI languages: Italian (default) and English · Timezone on stamps: `Europe/Rome`
 
@@ -50,8 +52,7 @@ npx expo start
 Use a **physical device** for camera, GPS, compass, and Photos. After adding native modules (e.g. `@lodev09/react-native-exify`), use a development build (`npx expo run:ios|android` or EAS) — Expo Go will not include them.
 
 ```bash
-npm run typecheck
-npm test                  # unit tests in tests/
+npm run check             # format, typecheck, unit tests
 npm run format
 npm run smoke-checklist   # prints the device QA checklist
 ```
@@ -129,14 +130,10 @@ Before uploading binaries:
 2. Prepare store screenshots (iPhone 6.9″ required; iPad not required — `supportsTablet: false`). Play also needs a 512×512 icon and 1024×500 feature graphic.
 3. Answer App Privacy / Data safety honestly: location and photos processed **on device**; no developer-operated collection/tracking. Map tiles may load from OpenTopoMap via Leaflet when the Map tab is open — no Google Maps API key. Mention on-device EXIF and capture-log IDs if asked about identifiers. If Apple asks whether the app is for a specific organization or set of people: **no** — it is for the general public (see Privacy / Terms / site).
 4. Increment `version` for user-visible releases; increment `ios.buildNumber` for every App Store binary (and `android.versionCode` when shipping Play).
-5. Run `npm run typecheck`, `npm test`, `npx expo-doctor`, and `npm run smoke-checklist` on a physical device.
+5. Run `npm run check`, `npx expo-doctor`, and `npm run smoke-checklist` on a physical device.
 
 ## License
 
-Source code is licensed under the [PolyForm Noncommercial License 1.0.0](./LICENSE) ([SPDX: `PolyForm-Noncommercial-1.0.0`](https://spdx.org/licenses/PolyForm-Noncommercial-1.0.0.html)): noncommercial use, modification, and redistribution are allowed; commercial use of the software is not.
+The code is public for transparency, not for reuse. All rights reserved: see [LICENSE](./LICENSE). To report a problem, see [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
 
-The name **AIB Camera**, app icons, splash art, and other brand assets are **not** licensed under those terms. Do not use them for other apps, stores, or products without written permission. Third-party libraries and fonts keep their own licenses.
-
-## Agent guidance
-
-See [AGENTS.md](./AGENTS.md) for Expo API rules, commands, and product constraints for contributors and coding agents.
+Third-party components keep their own licenses, including Leaflet (BSD-2-Clause), which is bundled in `lib/leaflet-vendor.generated.ts`.

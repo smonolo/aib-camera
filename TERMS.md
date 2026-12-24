@@ -1,6 +1,6 @@
 # Terms of Use — AIB Camera
 
-**Last updated:** 26 October 2026
+**Last updated:** 24 December 2026
 
 These terms govern use of the **AIB Camera** mobile app. By downloading, installing, or using the app, you agree to these terms. If you do not agree, do not use the app.
 
@@ -8,7 +8,7 @@ AIB Camera is an **independent, unofficial** project by a volunteer. It is **not
 
 ## Who can use it
 
-**Anyone.** The app is not restricted to a specific organization, squad, or professional role (civil protection, firefighters, or others). It is available to the general public. Typical uses include documenting a wildfire or similar situation, sharing a stamped photo via the system share sheet (WhatsApp, Telegram, Mail, …), or reading coordinates and other stamp details to emergency services (e.g. 112). Volunteers and organizations may also use it if they choose — that does not make the app exclusive to them.
+**Anyone.** The app is not restricted to a specific organization, squad, or professional role (civil protection, firefighters, or others). It is made for anyone. Typical uses include documenting a wildfire or similar situation, sharing a stamped photo via the system share sheet (WhatsApp, Telegram, Mail, …), or reading coordinates and other stamp details to emergency services (e.g. 112). Volunteers and organizations may also use it if they choose — that does not make the app exclusive to them.
 
 ## What the app is for
 
@@ -43,7 +43,7 @@ How the app handles data is described in the [privacy policy](./PRIVACY.md) (hos
 
 The app, the “AIB Camera” name as used here, and related site materials belong to the developer, except third-party components (open-source libraries, fonts, etc.) under their own licenses. No license is granted to marks or signs of public institutions.
 
-Source code of this project is available under the [PolyForm Noncommercial License 1.0.0](./LICENSE) (noncommercial use, modification, and redistribution). The “AIB Camera” name, icons, splash art, and other brand assets are **not** included in that license — do not use them for other apps, stores, or products without written permission.
+The source code is public for transparency, but all rights are reserved ([LICENSE](./LICENSE)): you may not copy, modify, republish, or reuse it without written permission. The same applies to the “AIB Camera” name, icons, and other brand assets.
 
 ## Changes
 

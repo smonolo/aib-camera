@@ -1,7 +1,7 @@
 {
   "name": "aib-camera",
   "version": "1.4.0",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "SEE LICENSE IN LICENSE",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/geist": "^0.4.2",
@@ -65,6 +65,7 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:watch": "jest --watchAll",
+    "check": "npm run format:check && npm run typecheck && npm test",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "build:android:local": "mkdir -p builds && EAS_LOCAL_BUILD_ARTIFACTS_DIR=\"$PWD/builds\" npx eas-cli@latest build -p android --profile production --local",
