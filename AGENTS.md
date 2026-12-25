@@ -4,6 +4,7 @@ This is an Expo/React Native mobile app for **AIB (Antincendio Boschivo)** and w
 
 ## Product constraints
 
+- **Names.** The brand is **OpenAIB**; the products are **AIB Camera** and **AIB SITAC**, part of OpenAIB. “AIB” alone means only antincendio boschivo. Logo, colours and rules: [aib.smnl.dev/brand](https://aib.smnl.dev/brand); logo and icon files come from `../aib-site/brand/icons/`. Never rename the bundle IDs, storage keys, or the «AIB Camera» photo album: that breaks existing installs.
 - **Public on iOS, coming soon on Android.** The app is public on the App Store; Android is still in testing. Do not say it is available on Android or link Google Play until the owner says it is published. Say that it does not replace calling 112.
 - **Public audience.** The app is for the **general public**, not only operators or a specific organization. Docs, privacy, terms, store copy, and the site must say so clearly (citizens reporting a fire, sharing via WhatsApp/Telegram, reading coords to 112, as well as volunteers who choose to use it). Never imply membership, affiliation, or restricted access.
 - **Unofficial.** Never present the app as built by, endorsed by, or affiliated with Protezione Civile, Vigili del Fuoco, Regione Lombardia, or any public institution. No official logos, seals, institutional names in defaults, bundle IDs, copy, or docs. Neutral placeholder wording only (e.g. custom-text like “Squadra Nord”).

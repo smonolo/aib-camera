@@ -3,6 +3,8 @@ import Constants from 'expo-constants'
 import { Platform } from 'react-native'
 
 export const APP_NAME = 'AIB Camera'
+export const BRAND_NAME = 'OpenAIB'
+export const BRAND_URL = 'https://aib.smnl.dev/'
 
 type Extra = {
   privacyPolicyUrl?: string

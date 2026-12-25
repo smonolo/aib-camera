@@ -1,5 +1,7 @@
 # AIB Camera
 
+Part of **[OpenAIB](https://aib.smnl.dev)**, together with [AIB SITAC](https://github.com/smonolo/aib-sitac).
+
 Independent, unofficial field camera for **Antincendio Boschivo (AIB)** and wildfire-related photography: capture photos with date, time, GPS, altitude, heading, wind (when online), and place burned into the JPEG, then save or share — offline-first, usable in an emergency without GPS or network.
 
 **Public on iOS** ([App Store](https://apps.apple.com/app/id6824997033)) · **coming soon on Android** (in testing). It does not replace calling emergency services (112).
@@ -10,7 +12,7 @@ Independent, unofficial field camera for **Antincendio Boschivo (AIB)** and wild
 
 Bundle IDs: `dev.smnl.aibcamera` ([smnl.dev](https://smnl.dev)) · UI languages: Italian (default) and English · Timezone on stamps: `Europe/Rome`
 
-User-facing version: `1.4.0` · iOS `buildNumber`: `26` · Android `versionCode`: `17` (bump iOS `buildNumber` before each App Store upload; bump Android `versionCode` when shipping Play)
+User-facing version: `1.4.1` · iOS `buildNumber`: `27` · Android `versionCode`: `18` (bump iOS `buildNumber` before each App Store upload; bump Android `versionCode` when shipping Play)
 
 Privacy policy source: [PRIVACY.md](./PRIVACY.md) — host at the URL in `app.json` → `extra.privacyPolicyUrl` before store submission (required by Apple/Google).
 

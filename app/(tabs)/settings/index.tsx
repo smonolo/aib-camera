@@ -24,6 +24,8 @@ import { openExternalUrl } from '@/lib/browser'
 import { copyText } from '@/lib/clipboard'
 import {
   appVersionLabel,
+  BRAND_NAME,
+  BRAND_URL,
   privacyPolicyUrl,
   termsOfUseUrl,
   userGuideUrl,
@@ -283,6 +285,19 @@ export default function SettingsScreen() {
         </CardGroup>
 
         <CardGroup>
+          <NavRow
+            label={BRAND_NAME}
+            accessibilityRole="link"
+            name="externalLink"
+            showDivider
+            onPress={() =>
+              void openLink(
+                BRAND_URL,
+                BRAND_NAME,
+                copy.settings.guideOpenFailed
+              )
+            }
+          />
           <NavRow
             label={copy.settings.guideLink}
             accessibilityRole="link"
