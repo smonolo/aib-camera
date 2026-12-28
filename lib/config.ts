@@ -4,7 +4,7 @@ import { Platform } from 'react-native'
 
 export const APP_NAME = 'AIB Camera'
 export const BRAND_NAME = 'OpenAIB'
-export const BRAND_URL = 'https://aib.smnl.dev/'
+export const BRAND_URL = 'https://openaib.io/'
 
 type Extra = {
   privacyPolicyUrl?: string
@@ -17,15 +17,15 @@ function extra(): Extra {
 }
 
 export function privacyPolicyUrl(): string {
-  return extra().privacyPolicyUrl ?? 'https://aib.smnl.dev/camera/privacy'
+  return extra().privacyPolicyUrl ?? 'https://openaib.io/camera/privacy'
 }
 
 export function termsOfUseUrl(): string {
-  return extra().termsOfUseUrl ?? 'https://aib.smnl.dev/camera/terms'
+  return extra().termsOfUseUrl ?? 'https://openaib.io/camera/terms'
 }
 
 export function userGuideUrl(): string {
-  return extra().userGuideUrl ?? 'https://aib.smnl.dev/camera/guide'
+  return extra().userGuideUrl ?? 'https://openaib.io/camera/guide'
 }
 
 export const WEATHER_CREDIT_URL = 'https://open-meteo.com/'

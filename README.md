@@ -1,6 +1,6 @@
 # AIB Camera
 
-Part of **[OpenAIB](https://aib.smnl.dev)**, together with [AIB SITAC](https://github.com/smonolo/aib-sitac).
+Part of **[OpenAIB](https://openaib.io)**, together with [AIB SITAC](https://github.com/smonolo/aib-sitac).
 
 Independent, unofficial field camera for **Antincendio Boschivo (AIB)** and wildfire-related photography: capture photos with date, time, GPS, altitude, heading, wind (when online), and place burned into the JPEG, then save or share — offline-first, usable in an emergency without GPS or network.
 
@@ -12,13 +12,13 @@ Independent, unofficial field camera for **Antincendio Boschivo (AIB)** and wild
 
 Bundle IDs: `dev.smnl.aibcamera` ([smnl.dev](https://smnl.dev)) · UI languages: Italian (default) and English · Timezone on stamps: `Europe/Rome`
 
-User-facing version: `1.4.1` · iOS `buildNumber`: `27` · Android `versionCode`: `18` (bump iOS `buildNumber` before each App Store upload; bump Android `versionCode` when shipping Play)
+User-facing version: `1.4.2` · iOS `buildNumber`: `28` · Android `versionCode`: `19` (bump iOS `buildNumber` before each App Store upload; bump Android `versionCode` when shipping Play)
 
 Privacy policy source: [PRIVACY.md](./PRIVACY.md) — host at the URL in `app.json` → `extra.privacyPolicyUrl` before store submission (required by Apple/Google).
 
-Terms of use source: [TERMS.md](./TERMS.md) — host at `extra.termsOfUseUrl` (`https://aib.smnl.dev/camera/terms`).
+Terms of use source: [TERMS.md](./TERMS.md) — host at `extra.termsOfUseUrl` (`https://openaib.io/camera/terms`).
 
-Public changelog (markdown-backed on the marketing site): [aib.smnl.dev/camera/changelog](https://aib.smnl.dev/camera/changelog) — edit `../aib-site/content/camera/changelog.md` (+ `.en.md`) and run `npm run docs:camera-changelog` from `aib-site`.
+Public changelog (markdown-backed on the marketing site): [openaib.io/camera/changelog](https://openaib.io/camera/changelog) — edit `../aib-site/content/camera/changelog.md` (+ `.en.md`) and run `npm run docs:camera-changelog` from `aib-site`.
 
 ## Features
 

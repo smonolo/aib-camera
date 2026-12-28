@@ -76,7 +76,7 @@ describe('config', () => {
     expect(appVersionLabel()).toBe('2.0.0')
   })
 
-  it('falls back to smnl.dev URLs when extra is empty', () => {
+  it('falls back to openaib.io URLs when extra is empty', () => {
     jest.resetModules()
     jest.doMock('expo-constants', () => ({
       expoConfig: {
@@ -91,11 +91,9 @@ describe('config', () => {
     }))
 
     const config = require('@/lib/config') as typeof import('@/lib/config')
-    expect(config.privacyPolicyUrl()).toBe(
-      'https://aib.smnl.dev/camera/privacy'
-    )
-    expect(config.termsOfUseUrl()).toBe('https://aib.smnl.dev/camera/terms')
-    expect(config.userGuideUrl()).toBe('https://aib.smnl.dev/camera/guide')
+    expect(config.privacyPolicyUrl()).toBe('https://openaib.io/camera/privacy')
+    expect(config.termsOfUseUrl()).toBe('https://openaib.io/camera/terms')
+    expect(config.userGuideUrl()).toBe('https://openaib.io/camera/guide')
     expect(config.appVersionLabel()).toBe('3.0.0')
   })
 })

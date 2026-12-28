@@ -2,7 +2,7 @@
   "expo": {
     "name": "AIB Camera",
     "slug": "aib-camera",
-    "version": "1.4.1",
+    "version": "1.4.2",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "aibcamera",
@@ -12,7 +12,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "dev.smnl.aibcamera",
-      "buildNumber": "27",
+      "buildNumber": "28",
       "infoPlist": {
         "CFBundleLocalizations": ["it", "en"],
         "NSCameraUsageDescription": "AIB Camera usa la fotocamera per scattare foto con data, ora e posizione per attività di antincendio boschivo.",
@@ -45,7 +45,7 @@
     },
     "android": {
       "package": "dev.smnl.aibcamera",
-      "versionCode": 18,
+      "versionCode": 19,
       "userInterfaceStyle": "automatic",
       "adaptiveIcon": {
         "backgroundColor": "#AF2525",
@@ -132,9 +132,9 @@
       "typedRoutes": true
     },
     "extra": {
-      "privacyPolicyUrl": "https://aib.smnl.dev/camera/privacy",
-      "termsOfUseUrl": "https://aib.smnl.dev/camera/terms",
-      "userGuideUrl": "https://aib.smnl.dev/camera/guide",
+      "privacyPolicyUrl": "https://openaib.io/camera/privacy",
+      "termsOfUseUrl": "https://openaib.io/camera/terms",
+      "userGuideUrl": "https://openaib.io/camera/guide",
       "router": {
         "asyncRoutes": {
           "web": true
